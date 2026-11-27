@@ -1,12 +1,366 @@
-"""Flask app：只負責路由與輸入驗證，業務邏輯放在 rules/ 與 ai/。"""
-from flask import Flask, jsonify
+"""Flask app：只負責路由與輸入驗證，業務邏輯放在 rules/ 與 ai/(design.md 第 7.5 節、D-043)。"""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+from dataclasses import asdict
+from functools import wraps
+from pathlib import Path
+
+from flask import Flask, g, jsonify, request
+
+from ai.claude_client import AiPlanResponse, AiUnavailable
+from rules import auth_mock
+from rules.candidates import next_candidates
+from rules.help_alert import HelpBoard, build_help_alert, help_prompt
+from rules.notify import NotificationCenter
+from rules.output_guard import GuardContext
+from rules.plan_pipeline import PlanInput, run_plan
+from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
+from rules.rbac import (
+    Account, Forbidden, approve_request, authorize, reject_request, submit_data_change,
+    submit_settings_change, visible_tabs,
+)
+from rules.rule_checker import make_rule_checker
+from rules.service_desk import make_desk_fallback
+from rules.static_data import load_raw
+from rules.versioning import VersionStore
+from rules.whitelist import build_llm_patient
+
+_ROOT = Path(__file__).resolve().parents[2]
 
 
-def create_app() -> Flask:
+class UnavailablePlanner:
+    """階段 7 接上真實客戶端之前的預設：一律當作 AI 無法連線，改走服務台備援。"""
+
+    def plan(self, plan_input, *, timeout_seconds, max_tokens) -> AiPlanResponse:
+        raise AiUnavailable("尚未接上 AI 客戶端")
+
+
+class _State:
+    def __init__(self, mock_dir, test_code, store):
+        self.raw = load_raw(mock_dir)
+        self.versions = VersionStore(self.raw)
+        self.patients = {p["mock_id"]: p for p in
+                         json.loads((Path(mock_dir) / "patients.json").read_text(encoding="utf-8"))["patients"]}
+        accounts = json.loads((Path(mock_dir) / "accounts.json").read_text(encoding="utf-8"))["accounts"]
+        self.accounts = {a["id"]: Account(a["id"], a["role"], a.get("department"),
+                                          frozenset(a.get("permissions", []))) for a in accounts}
+        self.test_code = test_code
+        self.store = store
+        self.notifier = NotificationCenter()
+        self.help_board = HelpBoard()
+        self.visits: dict[str, Visit] = {}
+        self.visit_texts: dict[str, str | None] = {}
+        self._seq = 0
+
+    def next_id(self, prefix: str) -> str:
+        self._seq += 1
+        return f"{prefix}-{self._seq}"
+
+    def visit_id(self, mock_id: str) -> str:
+        return f"VISIT-{mock_id}"
+
+    def get_or_create_visit(self, mock_id: str) -> tuple[str, Visit]:
+        vid = self.visit_id(mock_id)
+        if vid not in self.visits:
+            exams = (self.raw.get("exams") or {}).get("exam_items", [])
+            self.visits[vid] = Visit(patient_id=mock_id, user_id=mock_id,
+                                     orders=self.patients[mock_id]["orders"],
+                                     registered_exams=[x["id"] for x in exams])
+            self.mirror_visit(vid)
+        return vid, self.visits[vid]
+
+    def mirror_visit(self, vid: str) -> None:
+        v = self.visits[vid]
+        self.store.set("visits", vid, {"visit_id": vid, "patient_id": v.patient_id, "user_id": v.user_id,
+                                       "orders": list(v.orders), "log": [list(x) for x in v.log],
+                                       "today_text": v.today_text})
+
+    def mirror_notifications(self, user_id: str) -> None:
+        for i, n in enumerate(self.notifier.items_for(user_id), start=1):
+            self.store.set(f"notifications/{user_id}/items", f"N{i:04d}", asdict(n))
+
+    def mirror_request(self, rid: str) -> None:
+        r = self.versions.requests[rid]
+        self.store.set("change_requests", rid, {"id": rid, "kind": r.kind, "submitter": r.submitter,
+                                                "payload": r.payload, "status": r.status, "history": r.history})
+        a = self.versions.active
+        self.store.set("active", "current", {"data_version": a.data_version, "settings_version": a.settings_version})
+
+
+def create_app(*, store=None, token_service=None, planner=None, mock_dir=None, test_code=None) -> Flask:
+    from app.auth_tokens import LocalTokenService
+    from app.store import MemoryStore
+
     app = Flask(__name__)
+    store = store or MemoryStore()
+    tokens = token_service or LocalTokenService()
+    planner = planner or UnavailablePlanner()
+    holder: dict = {}
 
+    def state() -> _State:
+        if "s" not in holder:
+            directory = mock_dir or os.environ.get("MOCK_DATA_DIR") or _ROOT / "mock_data_draft"
+            code = test_code or auth_mock.load_test_code(Path(__file__).resolve().parents[1] / ".secret.local")
+            holder["s"] = _State(directory, code, store)
+        return holder["s"]
+
+    def fail(message, status):
+        return jsonify(error=message), status
+
+    def require(kind=None):
+        """kind：'patient' 或 'staff'；不限制就是任何已登入者。"""
+        def deco(fn):
+            @wraps(fn)
+            def wrapper(*args, **kwargs):
+                header = request.headers.get("Authorization", "")
+                claims = tokens.verify(header[7:]) if header.startswith("Bearer ") else None
+                if not claims:
+                    return fail("請先登入", 401)
+                role = claims.get("role")
+                if (kind == "patient" and role != "patient") or (kind == "staff" and role in (None, "patient")):
+                    return fail("沒有權限", 403)
+                g.claims = claims
+                try:
+                    return fn(*args, **kwargs)
+                except Forbidden as e:
+                    return fail(str(e), 403)
+                except PermissionError as e:
+                    return fail(str(e), 403)
+                except KeyError:
+                    return fail("找不到", 404)
+                except (ValueError, EmptyTodayText, NoExamSelected, UnknownExam) as e:
+                    return fail(str(e) or "輸入不合法", 400)
+            return wrapper
+        return deco
+
+    def account() -> Account:
+        acc = state().accounts.get(g.claims["uid"])
+        if acc is None:
+            raise Forbidden("不認得的帳號")
+        return acc
+
+    # ---- 健康檢查與登入 ----
     @app.get("/api/health")
     def health():
         return jsonify(status="ok")
+
+    @app.post("/api/auth/login")
+    def patient_login():
+        s, body = state(), request.get_json(silent=True) or {}
+        res = auth_mock.login(body.get("mock_id"), body.get("code"), expected_code=s.test_code,
+                              patients=s.patients)
+        if not res.ok:
+            return fail(res.error, 401)
+        uid = res.session.patient_id
+        return jsonify(token=tokens.issue(uid, {"role": "patient"}), role="patient", uid=uid)
+
+    @app.post("/api/staff/login")
+    def staff_login():
+        s, body = state(), request.get_json(silent=True) or {}
+        acc, code = s.accounts.get(body.get("account_id")), body.get("code")
+        if acc is None or not s.test_code or not isinstance(code, str) or not hmac.compare_digest(
+                code.encode(), s.test_code.encode()):
+            return fail("帳號或驗證碼錯誤", 401)
+        return jsonify(token=tokens.issue(acc.id, {"role": acc.role, "department": acc.department}),
+                       role=acc.role, tabs=visible_tabs(acc))
+
+    # ---- 規劃 ----
+    def run_planning(vid: str, visit: Visit, text: str, start_node):
+        s = state()
+        static, settings = s.versions.static(), s.versions.active_settings()
+        patient = s.patients[visit.patient_id]
+        llm_patient = build_llm_patient({**patient, "orders": list(visit.orders)})
+        need = llm_patient["accessibility_need"]
+        steps = {st.id: st for st in static.require_steps()}
+        if start_node is None and visit.log:
+            last = max(visit.log, key=lambda x: x[1])[0]
+            start_node = static.station_nodes.get(steps[last].station) if last in steps else None
+        if start_node is None:
+            return jsonify(status="needs_start_selection", message="請先選擇你目前所在的站點")
+        if start_node not in static.node_names:
+            return fail("不認得的起點", 400)
+        cands = next_candidates(static, orders=visit.orders, completed=visit.completed)
+        if not cands.stations:
+            return jsonify(status="no_candidates")
+        plan_input = PlanInput(
+            patient=llm_patient, today_text=text, candidates=tuple(sorted(cands.stations)),
+            current_node=start_node,
+            floor_map={"nodes": static.node_names,
+                       "edges": [[e.a, e.b, e.length_m, e.accessible, e.open] for e in static.edges]})
+        ctx = GuardContext(candidates=cands.stations, current_node=start_node,
+                           station_nodes=static.station_nodes, node_names=static.node_names,
+                           forbidden_strings=(visit.patient_id,))
+        fallback = make_desk_fallback(static, start_node, accessibility_need=need)
+        rule_checker = make_rule_checker(static, patient_orders=visit.orders, completed=visit.completed,
+                                         current_node=start_node, accessibility_need=need)
+        result = run_plan(plan_input, client=planner, guard_ctx=ctx, settings=settings.to_pipeline_settings(),
+                          rule_checker=rule_checker, agent_checker=None, desk_fallback=fallback)
+        plan_id = s.next_id("PLAN")
+        digest = plan_input.digest()
+        s.store.set("ai_plans", plan_id, {
+            "plan_id": plan_id, "visit_id": vid, "user_id": visit.user_id, "status": result.status,
+            "plan_input_digest": digest, "patient": plan_input.patient, "today_text": text,
+            "output": result.output, "attempts": result.attempts, **s.versions.plan_record(plan_input_digest=digest)})
+        s.store.set("guide_sessions", f"GS-{vid}", {
+            "session_id": f"GS-{vid}", "visit_id": vid, "user_id": visit.user_id, "current_node": start_node,
+            "data_version": s.versions.active.data_version,
+            "settings_version": s.versions.active.settings_version})
+        body: dict = {"status": result.status, "plan_id": plan_id}
+        if result.status == "published":
+            out = result.output
+            body.update(next_station={"id": out["next_station_id"],
+                                      "name": static.station_names[out["next_station_id"]]},
+                        route_node_ids=out["route_node_ids"], explanation=out["explanation"],
+                        walk_minutes_estimate=out["walk_minutes_estimate"],
+                        total_minutes_estimate=out["total_minutes_estimate"],
+                        show_help_button=help_prompt(out)["show_button"])
+        else:
+            fb = result.fallback if result.fallback is not None else fallback("out_of_scope")
+            body["fallback"] = {"kind": fb.kind, "text": fb.text, "route_node_ids": fb.route_node_ids,
+                                "needs_start_selection": fb.needs_start_selection}
+        return jsonify(body)
+
+    def own_visit(vid: str):
+        s = state()
+        visit = s.visits.get(vid)
+        if visit is None:
+            raise KeyError(vid)
+        if visit.user_id != g.claims["uid"]:
+            raise Forbidden("不能操作別人的就醫")
+        return visit
+
+    @app.post("/api/visits")
+    @require("patient")
+    def create_visit():
+        vid, _ = state().get_or_create_visit(g.claims["uid"])
+        return jsonify(visit_id=vid), 201
+
+    @app.get("/api/visits/<vid>")
+    @require("patient")
+    def get_visit(vid):
+        v = own_visit(vid)
+        return jsonify(visit_id=vid, today_text=v.today_text, orders=list(v.orders),
+                       completed=sorted(v.completed))
+
+    def do_plan(vid, visit, text):
+        s = state()
+        stripped = visit.set_today_text(text if isinstance(text, str) else "")
+        s.mirror_visit(vid)
+        return run_planning(vid, visit, stripped, (request.get_json(silent=True) or {}).get("start_node"))
+
+    def check_text(text):
+        if not isinstance(text, str) or not text.strip():
+            raise EmptyTodayText()
+
+    @app.post("/api/visits/<vid>/plan")
+    @require("patient")
+    def plan(vid):
+        visit = own_visit(vid)
+        text = (request.get_json(silent=True) or {}).get("text")
+        check_text(text)
+        return do_plan(vid, visit, text)
+
+    @app.post("/api/visits/<vid>/replan")
+    @require("patient")
+    def replan(vid):
+        visit = own_visit(vid)
+        sup = (request.get_json(silent=True) or {}).get("supplement")
+        check_text(sup)
+        if not visit.today_text:
+            raise ValueError("還沒有今日事務")
+        return do_plan(vid, visit, f"{visit.today_text}\n{sup.strip()}")
+
+    @app.post("/api/visits/<vid>/proxy-plan")
+    @require("staff")
+    def proxy_plan(vid):
+        authorize(account(), "proxy_entry")
+        s = state()
+        if not vid.startswith("VISIT-") or vid[len("VISIT-"):] not in s.patients:
+            raise KeyError(vid)
+        text = (request.get_json(silent=True) or {}).get("text")
+        check_text(text)
+        _, visit = s.get_or_create_visit(vid[len("VISIT-"):])
+        return do_plan(vid, visit, text)
+
+    # ---- 求助 ----
+    @app.post("/api/help")
+    @require("patient")
+    def help_request():
+        s, body = state(), request.get_json(silent=True) or {}
+        loc = body.get("location")
+        location = None
+        if isinstance(loc, dict) and loc.get("kind") == "station":
+            location = ("station", loc["station_id"])
+        elif isinstance(loc, dict) and loc.get("kind") == "segment":
+            location = ("segment", loc["from"], loc["to"])
+        try:
+            alert = build_help_alert(s.versions.static(), s.patients[g.claims["uid"]], location=location)
+        except KeyError:
+            return fail("不認得的位置", 400)
+        s.help_board.submit(alert)
+        aid = s.next_id("HELP")
+        s.store.set("help_alerts", aid, {"id": aid, "user_id": g.claims["uid"], **alert.to_dict()})
+        return jsonify(alert_id=aid), 201
+
+    @app.get("/api/staff/help-alerts")
+    @require("staff")
+    def help_alerts():
+        acc = account()
+        authorize(acc, "help_alerts")
+        return jsonify(alerts=[a.to_dict() for a in state().help_board.visible_to(acc)])
+
+    # ---- 變更流程與醫囑推送 ----
+    @app.post("/api/staff/data-changes")
+    @require("staff")
+    def data_change():
+        s, body = state(), request.get_json(silent=True) or {}
+        dept, patch = body.get("department"), body.get("patch")
+        if not isinstance(dept, str) or not dept or not isinstance(patch, dict):
+            raise ValueError("需要 department 與 patch")
+        rid = submit_data_change(s.versions, account(), patch, department=dept)
+        s.mirror_request(rid)
+        return jsonify(request_id=rid), 201
+
+    @app.post("/api/staff/settings-changes")
+    @require("staff")
+    def settings_change():
+        s, changes = state(), (request.get_json(silent=True) or {}).get("changes")
+        if not isinstance(changes, dict):
+            raise ValueError("需要 changes")
+        rid = submit_settings_change(s.versions, account(), changes)
+        s.mirror_request(rid)
+        return jsonify(request_id=rid), 201
+
+    @app.post("/api/staff/requests/<rid>/approve")
+    @require("staff")
+    def approve(rid):
+        s = state()
+        combo = approve_request(s.versions, account(), rid)
+        s.mirror_request(rid)
+        return jsonify(data_version=combo.data_version, settings_version=combo.settings_version)
+
+    @app.post("/api/staff/requests/<rid>/reject")
+    @require("staff")
+    def reject(rid):
+        s = state()
+        reject_request(s.versions, account(), rid, (request.get_json(silent=True) or {}).get("reason") or "")
+        s.mirror_request(rid)
+        return jsonify(status="rejected")
+
+    @app.post("/api/staff/push-orders")
+    @require("staff")
+    def push():
+        s, body = state(), request.get_json(silent=True) or {}
+        authorize(account(), "push_orders")
+        vid = body.get("visit_id")
+        if vid not in s.visits:
+            raise KeyError(vid)
+        changed = push_orders(s.visits[vid], body.get("exam_ids") or [], notifier=s.notifier)
+        s.mirror_visit(vid)
+        s.mirror_notifications(s.visits[vid].user_id)
+        return jsonify(changed=changed)
 
     return app

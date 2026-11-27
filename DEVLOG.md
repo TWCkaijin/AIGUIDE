@@ -234,3 +234,17 @@
 
 - 小組選擇由開發端草擬、小組核對。新增 `mock_data_draft/accounts.json`(本機，不進版控)，並在 REVIEW.md 加第 8 項核對項目。
 - 未改程式；階段 8 準備 Emulator 資料時引用。後台帳號的登入方式仍待決定。
+
+## 2026-11-27 — 階段 8：後端 API 與 Emulator 整合
+
+- 先改文件：D-043(後台登入＝帳號代號＋固定測試碼；自訂憑證；規劃用假客戶端)、design.md 7.5 API 一覽、test-cases.md 2.23(TC-API-01～18，總數 208)。
+- 先寫測試並跑一次：`functions/tests/integration/` 20 個錯誤(缺 `app.store`／`app.auth_tokens`)。實作後：全部 Python 測試 308 通過、1 略過。
+- 實作：`app/__init__.py`(12 條路由，只驗證憑證、檢查輸入、呼叫規則模組)、`app/store.py`(MemoryStore／FirestoreStore)、`app/auth_tokens.py`(LocalTokenService／FirebaseTokenService)；`main.py` 接上 Firebase 實作。未接 AI 客戶端前預設 `UnavailablePlanner`，規劃一律走服務台備援。
+- 對照 Firestore Emulator：設 `FIRESTORE_EMULATOR_HOST` 後 FirestoreStore 版測試通過(22 通過)。
+- **未驗證**：TC-API-18(Hosting 轉送 `/api/health`)。`scripts/test_api_emulator.sh` 因本機殘留的 Firestore Emulator 佔用 8080 無法啟動完整 Emulator；清掉殘留程序後再跑。
+- 我自行解讀、請小組確認：
+  - 沒有「最近確認的站點」也沒選起點時，API 不呼叫 AI，回 `needs_start_selection`(依 AC-04.4)。
+  - 沒有任何下一站候選時回 `no_candidates`(文件沒寫這種情況的畫面)。
+  - 補充需求以換行附加在今日事務後面(AC-28.1 沒指定格式)。
+  - 原型的版本與審核狀態只存在後端程序記憶體，重啟後回到 v1／s1；只有鏡射的紀錄保留。
+  - 導引工作階段(R-IMPACT)與站點完成登錄、指標紀錄的 API 尚未接上，留待階段 9／10 需要時補。

@@ -133,13 +133,16 @@
 
 | 範圍 | 測試檔 | 對應案例 |
 |---|---|---|
-| 規劃、進度、變更流程 API | `functions/tests/integration/test_api_plan.py`、`test_api_progress.py`、`test_api_change_flow.py` | TC-DATA-02／06／07／09、TC-PROXY-01／02、TC-REJ-04／06～08 |
-| Hosting 煙霧測試 | `functions/tests/integration/test_hosting_smoke.py` | NFR-02 |
+| 登入、規劃、補充、代填、求助 API | `functions/tests/integration/test_api_auth.py`、`test_api_plan.py`、`test_api_help.py` | TC-API-01～13、TC-DATA-02／06／07／09、TC-PROXY-01／02、TC-REJ-04／06～08 |
+| 變更流程、醫囑推送 API | `functions/tests/integration/test_api_change_flow.py` | TC-API-14～16 |
+| Firestore 鏡射、Hosting 煙霧測試 | `functions/tests/integration/test_api_store.py` | TC-API-17／18、NFR-02 |
 
-- [ ] 8.1 寫整合測試
-- [ ] 8.2 執行測試，確認失敗
-- [ ] 8.3 實作 Flask 路由與 Firestore 存取
-- [ ] 8.4 執行測試，確認通過
+> 前提：D-043(登入、憑證、規劃用假客戶端)。
+
+- [x] 8.1 寫整合測試
+- [x] 8.2 執行測試，確認失敗
+- [x] 8.3 實作 Flask 路由與 Firestore 存取
+- [x] 8.4 執行測試，確認通過(TC-API-18 Hosting 煙霧測試尚未在完整 Emulator 下驗證，見 DEVLOG)
 
 ## 階段 9：前端(病人端 6 個畫面與後台)
 

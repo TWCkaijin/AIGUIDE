@@ -218,6 +218,25 @@ AIHealthCare/
 firebase emulators:start --project demo-aiguide
 ```
 
+### 7.5 後端 API 一覽(D-043)
+
+| 方法 路徑 | 呼叫者 | 說明 |
+|---|---|---|
+| `POST /api/auth/login` | 病人 | 模擬身分＋驗證碼 → 自訂憑證 |
+| `POST /api/staff/login` | 員工 | 帳號代號＋驗證碼 → 自訂憑證、可見分頁 |
+| `POST /api/visits` | 病人 | 建立今日就醫(醫囑取自模擬病人資料) |
+| `POST /api/visits/<id>/plan` | 病人 | 今日事務＋(選填)起點 → 規劃 |
+| `POST /api/visits/<id>/replan` | 病人 | 補充需求 → 附加後重新規劃 |
+| `POST /api/visits/<id>/proxy-plan` | 服務台 | 代填今日事務 → 規劃 |
+| `POST /api/help` | 病人 | 求助通報 |
+| `GET /api/staff/help-alerts` | 護理站、服務台 | 查看分派給自己單位的通報 |
+| `POST /api/staff/data-changes` | 部門、護理行政 | 送出部門資訊變更 |
+| `POST /api/staff/settings-changes` | 護理行政 | 送出模型設定變更 |
+| `POST /api/staff/requests/<id>/approve`、`/reject` | 護理行政 | 審核或簽核、駁回(需理由) |
+| `POST /api/staff/push-orders` | 護理行政(模擬操作) | 模擬醫囑推送 |
+
+Flask 路由只做驗證憑證、檢查輸入與呼叫規則模組；就醫識別碼固定為 `VISIT-{模擬身分}`(病人或服務台代填時沒有就醫文件就建立)；寫入的資料同步鏡射到 Firestore(`visits`、`ai_plans`、`guide_sessions`、`notifications`、`help_alerts`、`change_requests`)。原型的版本與審核狀態保存在後端程序記憶體，重新啟動後回到初始版本，只有鏡射的紀錄保留(已知限制)。
+
 ---
 
 ## 8. 主要流程
