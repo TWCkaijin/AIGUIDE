@@ -216,3 +216,17 @@
 
 - 小組決定路線變動通知沿用「今日行程已更新，請確認下一站」，記為 D-041；程式註解已更新，行為不變。
 
+## 2026-11-27 — 階段 6 完成(R-AUTH、R-RBAC、R-HELP、Firestore 規則)
+
+- 先改文件：test-cases.md 新增 TC-AUTH-08、TC-HELP-06、2.21 TC-RBAC-01～07、2.22 TC-FSR-01～09(總數 190)；tasks.md 更新對應案例。
+- 先寫測試：`test_auth_mock.py`、`test_rbac.py`、`test_help_alert.py`(三個檔因模組不存在而失敗)與 `tests/firestore-rules/rules.test.ts`(在原本「全部拒絕」的規則下，4 個「允許」案例失敗)。
+- 實作：`rules/auth_mock.py`、`rbac.py`、`help_alert.py`；`static_data.py` 補上地標與通報單位；`firestore.rules` 開放讀取。
+- 結果：Python 287 個通過；Firestore 規則 9 個通過(`scripts/test_firestore_rules.sh` 自行啟動與關閉 Emulator，因為 `firebase emulators:exec` 內建的 node 無法執行 ESM 的 vitest)。
+- 開發端自行解讀、需小組確認：
+  1. **Firestore 讀取範圍**：病人讀自己的 visits、guide_sessions、ai_plans、通知；護理行政讀資料版本、生效版本、變更送審、模型設定版本；部門人員讀資料版本、生效版本與本部門送審；護理站與服務台讀分派給自己單位的求助。病歷(patients)與指標原始紀錄前端不可讀。這是依 design.md 第 7.3 節與 D-012 的分頁表推出的。
+  2. **權限動作**：「模擬操作」權限才能推送模擬醫囑(AC-14.2)；任何角色都不能直接改別人的進度、醫囑(AC-27 只允許服務台代填今日事務)。
+  3. **部門範圍**：部門人員只能對「本部門」送出變更，但規格與模擬資料都沒有「站點屬於哪個部門」的對照，所以目前只比對送出時聲明的部門名稱，不檢查變更內容實際屬於哪個部門。
+  4. **未知身分**：格式正確但不在模擬病人名單內時拒絕登入，錯誤只給代碼，沒有顯示文案(規格沒有指定)。
+  5. **求助位置文字**：導引路段顯示為「起點→終點」(規格沒有指定格式)。
+- 未做：AC-26.3 的預先建立模擬帳號(含部門名稱)；規格與模擬資料都沒有部門清單與帳號名單，需要小組決定，留到階段 8 準備 Emulator 資料時處理。
+

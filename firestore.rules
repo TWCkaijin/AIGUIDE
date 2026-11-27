@@ -1,10 +1,54 @@
 rules_version = '2';
-// 所有寫入都經過後端(Admin SDK)，前端一律不能寫入。
-// 讀取權限會依 design.md 第 7.3 節，在撰寫 tests/firestore-rules 測試後逐步開放。
+// 所有寫入都經過後端(Admin SDK)，前端一律不能寫入(design.md 第 7.3 節)。
+// 讀取：已登入使用者讀自己的就醫與通知；後台角色依自訂宣告 role / department 讀對應集合(D-012、AC-26.4)。
+// 病歷(patients)、指標原始紀錄、系統錯誤等沒有開放前端讀取，一律經後端 API(AC-12.1)。
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.get('role', ''); }
+    function isAdmin() { return signedIn() && role() == 'nursing_admin'; }
+    function isDept() { return signedIn() && role() == 'department'; }
+
+    // 病人端：只讀自己的資料
+    match /visits/{id} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+    match /guide_sessions/{id} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+    match /ai_plans/{id} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+    match /notifications/{uid}/items/{id} {
+      allow read: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 後台：資料版本與生效版本(護理行政、部門人員)
+    match /data_versions/{v} {
+      allow read: if isAdmin() || isDept();
+    }
+    match /active/{id} {
+      allow read: if isAdmin() || isDept();
+    }
+    // 變更送審：護理行政可讀全部；部門人員只讀本部門
+    match /change_requests/{id} {
+      allow read: if isAdmin()
+        || (isDept() && resource.data.department == request.auth.token.get('department', ''));
+    }
+    // 模型設定版本：只有護理行政
+    match /model_settings_versions/{v} {
+      allow read: if isAdmin();
+    }
+    // 求助通報：護理站、服務台只讀分派給自己單位的
+    match /help_alerts/{id} {
+      allow read: if signedIn() && (
+        (role() == 'nursing_station' && 'UNIT_NURSING_STATION' in resource.data.recipients)
+        || (role() == 'service_desk' && 'UNIT_SERVICE_DESK' in resource.data.recipients));
+    }
+
+    // 其餘(含所有寫入)一律拒絕
     match /{document=**} {
-      allow read, write: if false;
+      allow write: if false;
     }
   }
 }

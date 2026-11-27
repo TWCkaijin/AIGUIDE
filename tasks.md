@@ -105,15 +105,15 @@
 
 | 模組 | 測試檔 | 對應案例 |
 |---|---|---|
-| R-AUTH | `functions/tests/rules/test_auth_mock.py` | TC-AUTH-01～07 |
-| R-RBAC | `functions/tests/rules/test_rbac.py` | TC-REV-02、TC-SET-02、TC-PROXY-03、TC-ORD-03 |
-| R-HELP | `functions/tests/rules/test_help_alert.py` | TC-HELP-02～05 |
-| Firestore 規則 | `tests/firestore-rules/rules.test.ts` | TC-TIME-05、FR-26 |
+| R-AUTH | `functions/tests/rules/test_auth_mock.py` | TC-AUTH-01～08 |
+| R-RBAC | `functions/tests/rules/test_rbac.py` | TC-RBAC-01～07、TC-REV-02、TC-SET-02、TC-PROXY-03、TC-ORD-03 |
+| R-HELP | `functions/tests/rules/test_help_alert.py` | TC-HELP-02～06 |
+| Firestore 規則 | `tests/firestore-rules/rules.test.ts` | TC-FSR-01～09、TC-TIME-05 |
 
-- [ ] 6.1 寫測試
-- [ ] 6.2 執行測試，確認失敗
-- [ ] 6.3 實作
-- [ ] 6.4 執行測試，確認通過
+- [x] 6.1 寫測試
+- [x] 6.2 執行測試，確認失敗
+- [x] 6.3 實作
+- [x] 6.4 執行測試，確認通過
 
 ## 階段 7：AI 模組接上 Claude API
 

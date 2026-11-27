@@ -33,6 +33,13 @@ class Edge:
 
 
 @dataclass(frozen=True)
+class Landmark:
+    id: str
+    name: str
+    node_id: str
+
+
+@dataclass(frozen=True)
 class Desk:
     id: str
     name: str
@@ -57,7 +64,7 @@ def load_raw(directory) -> dict:
 
 class StaticData:
     def __init__(self, *, version, node_names, station_nodes, station_names, steps, edges, service_desks,
-                 exam_stations):
+                 exam_stations, landmarks=(), alert_units=None):
         self.version = version
         self.node_names = node_names
         self.station_nodes = station_nodes
@@ -66,6 +73,8 @@ class StaticData:
         self.edges = edges
         self.service_desks = service_desks
         self.exam_stations = exam_stations
+        self.landmarks = landmarks
+        self.alert_units = alert_units or {}
         self._edge_index = {frozenset((e.a, e.b)): e for e in edges}
 
     @classmethod
@@ -85,6 +94,8 @@ class StaticData:
             station_nodes={s["id"]: s["node_id"] for s in st["stations"]},
             station_names={s["id"]: s["name"] for s in st["stations"]},
             steps=steps, edges=edges, service_desks=desks, exam_stations=exams,
+            landmarks=tuple(Landmark(x["id"], x["name"], x["node_id"]) for x in st.get("landmarks", [])),
+            alert_units={u["id"]: u["name"] for u in st.get("alert_units", [])},
         )
 
     def require_steps(self) -> tuple[Step, ...]:
