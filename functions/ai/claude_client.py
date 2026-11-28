@@ -1,7 +1,7 @@
 """A-CLIENT：模型呼叫介面(AC-NFR01.1、AC-NFR01.2；D-029)。
 
-本階段只定義介面、組請求與缺金鑰行為；真實 API 呼叫在階段 7。
 金鑰只從後端環境變數 ANTHROPIC_API_KEY 讀取。
+階段 7：真實呼叫使用 Anthropic SDK 的 Messages API 與結構化輸出；SDK 不自動重試(D-044)。
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import os
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from rules.output_guard import PLAN_FIELDS
 from rules.plan_pipeline import PipelineSettings, PlanInput
 
 MODEL_ID = "claude-haiku-5-5"  # AC-NFR01.2
@@ -39,21 +40,66 @@ class PlannerClient(Protocol):
     def plan(self, plan_input: PlanInput, *, timeout_seconds: float, max_tokens: int) -> AiPlanResponse: ...
 
 
-def build_request(plan_input: PlanInput, settings: PipelineSettings, *, system_prompt: str) -> dict:
-    """組成送給模型的請求。使用者訊息只含 PlanInput(病人資料已是白名單欄位)；不提供寫入型工具。"""
+_NULLABLE_NUMBER = {"anyOf": [{"type": "number"}, {"type": "null"}]}
+
+# 結構化輸出的 JSON Schema(design.md 第 4 節)：欄位必須與 R-GUARD 的 PLAN_FIELDS 完全一致
+PLAN_OUTPUT_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "next_station_id": {"type": "string"},
+        "route_node_ids": {"type": "array", "items": {"type": "string"}},
+        "explanation": {"type": "string"},
+        "walk_minutes_estimate": _NULLABLE_NUMBER,
+        "total_minutes_estimate": _NULLABLE_NUMBER,
+        "out_of_scope": {"type": "boolean"},
+        "suggest_help": {"type": "boolean"},
+    },
+    "required": sorted(PLAN_FIELDS),
+    "additionalProperties": False,
+}
+
+
+def make_request(*, system_prompt: str, content: str, schema: dict, max_tokens: int, timeout_seconds) -> dict:
+    """共用的請求格式：不帶取樣參數、不帶工具(Claude Haiku 5.5 不接受非預設取樣參數)。"""
     return {
         "model": MODEL_ID,
-        "max_tokens": settings.max_tokens,
-        "timeout": settings.call_timeout_seconds,
+        "max_tokens": max_tokens,
+        "timeout": timeout_seconds,
         "system": system_prompt,
-        "messages": [{"role": "user", "content": plan_input.to_json()}],
+        "messages": [{"role": "user", "content": content}],
+        "output_config": {"format": {"type": "json_schema", "schema": schema}},
     }
 
 
+def build_request(plan_input: PlanInput, settings: PipelineSettings, *, system_prompt: str) -> dict:
+    """組成送給模型的請求。使用者訊息只含 PlanInput(病人資料已是白名單欄位)；不提供寫入型工具。"""
+    return make_request(system_prompt=system_prompt, content=plan_input.to_json(), schema=PLAN_OUTPUT_SCHEMA,
+                        max_tokens=settings.max_tokens, timeout_seconds=settings.call_timeout_seconds)
+
+
+def call_model(sdk, request: dict) -> tuple[str | None, str]:
+    """呼叫 Messages API，回傳 (文字或 None, stop_reason)；錯誤依 D-044 分類成 AiTimeout／AiUnavailable。"""
+    import anthropic
+    try:
+        resp = sdk.messages.create(**request)
+    except anthropic.APITimeoutError as e:  # 必須先於 APIConnectionError(逾時是它的子類別)
+        raise AiTimeout(str(e)) from e
+    except anthropic.APIError as e:  # 連線失敗、金鑰錯誤、限流、服務錯誤：不重試，轉備援
+        raise AiUnavailable(f"{type(e).__name__}: {e}") from e
+    text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), None)
+    return text, resp.stop_reason
+
+
+def default_sdk(api_key: str):
+    import anthropic
+    return anthropic.Anthropic(api_key=api_key, max_retries=0)  # 重試只由 R-ORCH 計算(D-011、D-044)
+
+
 class ClaudePlannerClient:
-    def __init__(self, api_key: str | None, *, system_prompt: str):
+    def __init__(self, api_key: str | None, *, system_prompt: str, sdk_client=None):
         self._api_key = api_key
         self._system_prompt = system_prompt
+        self._sdk = sdk_client
         if not api_key:
             log.error("ANTHROPIC_API_KEY 未設定：規劃請求將改走服務台備援")
 
@@ -68,4 +114,14 @@ class ClaudePlannerClient:
     def plan(self, plan_input: PlanInput, *, timeout_seconds: float, max_tokens: int) -> AiPlanResponse:
         if not self._api_key:
             raise AiUnavailable("ANTHROPIC_API_KEY 未設定")
-        raise NotImplementedError("真實 API 呼叫在階段 7 實作")
+        if self._sdk is None:
+            self._sdk = default_sdk(self._api_key)
+        request = make_request(system_prompt=self._system_prompt, content=plan_input.to_json(),
+                               schema=PLAN_OUTPUT_SCHEMA, max_tokens=max_tokens, timeout_seconds=timeout_seconds)
+        text, stop_reason = call_model(self._sdk, request)
+        if stop_reason == "refusal" or text is None:
+            return AiPlanResponse(data=None, stop_reason=stop_reason)
+        try:
+            return AiPlanResponse(data=json.loads(text), stop_reason=stop_reason)
+        except json.JSONDecodeError:
+            return AiPlanResponse(data=text, stop_reason=stop_reason)  # 交給 R-GUARD 判格式錯誤

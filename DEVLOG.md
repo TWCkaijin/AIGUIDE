@@ -249,3 +249,12 @@
   - 原型的版本與審核狀態只存在後端程序記憶體，重啟後回到 v1／s1；只有鏡射的紀錄保留。
   - 導引工作階段(R-IMPACT)與站點完成登錄、指標紀錄的 API 尚未接上，留待階段 9／10 需要時補。
 - 補驗證：清掉殘留的 Emulator 後，`scripts/test_api_emulator.sh` 在完整 Emulator 下 23 個全數通過(含 TC-API-18 Hosting 轉送)。
+
+## 2026-11-29 — 階段 7：AI 模組接上 Claude API(沒有真實金鑰，以假 SDK 驗證)
+
+- 先改文件：D-044(錯誤分類、SDK 不自動重試、檢查者的輸入與失敗處理)、test-cases.md 2.24(TC-AICALL-01～08、TC-AGENT-01～03，總數 219)。
+- 先寫測試並跑一次：`tests/ai/test_planner.py`、`test_agent_checker.py` 載入失敗(缺 `PLAN_OUTPUT_SCHEMA`、`ai.agent_checker`)。實作後全部 Python 測試 336 通過、3 略過。
+- 實作：`ai/claude_client.py`(結構化輸出 JSON Schema、`call_model`、真實 `ClaudePlannerClient.plan`，`max_retries=0`)、`ai/agent_checker.py`(A-CHECK)；`app/__init__.py` 有金鑰就用真實客戶端，沒有就走服務台備援；檢查者模式含 Agent 時沒有金鑰一律「拿不到結果」；提示詞優先用版本化設定，沒改過就用規格原文提示詞檔。
+- **未驗證**：TC-AICALL-08 真實 API 煙霧測試——目前沒有 `ANTHROPIC_API_KEY`(環境變數與 `functions/.secret.local` 都沒有)，已略過。拿到金鑰後執行 `ANTHROPIC_API_KEY=... pytest tests/ai -k smoke`。
+- 我自行解讀、請小組確認(D-044)：429 與金鑰錯誤直接轉服務台備援；檢查者與規劃用同一個模型；回應被截斷算計入重試。
+- 已知缺口：結構化輸出的 Schema 保證格式，但真實模型是否照 `planner.system.md` 的規格原文挑對候選與路線，只有真實呼叫才能驗，屬階段 10 的人工抽查(D-022)。

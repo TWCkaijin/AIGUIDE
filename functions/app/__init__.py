@@ -10,13 +10,14 @@ from pathlib import Path
 
 from flask import Flask, g, jsonify, request
 
-from ai.claude_client import AiPlanResponse, AiUnavailable
+from ai.agent_checker import make_agent_checker
+from ai.claude_client import AiPlanResponse, AiUnavailable, ClaudePlannerClient, default_sdk
 from rules import auth_mock
 from rules.candidates import next_candidates
 from rules.help_alert import HelpBoard, build_help_alert, help_prompt
 from rules.notify import NotificationCenter
 from rules.output_guard import GuardContext
-from rules.plan_pipeline import PlanInput, run_plan
+from rules.plan_pipeline import CheckUnavailable, PlanInput, run_plan
 from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
 from rules.rbac import (
     Account, Forbidden, approve_request, authorize, reject_request, submit_data_change,
@@ -29,6 +30,24 @@ from rules.versioning import VersionStore
 from rules.whitelist import build_llm_patient
 
 _ROOT = Path(__file__).resolve().parents[2]
+_PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
+_SECRET_FILE = Path(__file__).resolve().parents[1] / ".secret.local"
+
+
+def _read_secret(name: str) -> str | None:
+    """先讀環境變數，再讀不進版控的 functions/.secret.local。"""
+    if os.environ.get(name):
+        return os.environ[name]
+    if _SECRET_FILE.is_file():
+        for line in _SECRET_FILE.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith(f"{name}="):
+                return line.split("=", 1)[1].strip() or None
+    return None
+
+
+def _prompt(settings, name: str) -> str:
+    """版本化的提示詞(D-011)優先；沒有改過就用規格原文的提示詞檔。"""
+    return settings.prompts.get(name) or (_PROMPTS / f"{name}.system.md").read_text(encoding="utf-8")
 
 
 class UnavailablePlanner:
@@ -90,15 +109,34 @@ class _State:
         self.store.set("active", "current", {"data_version": a.data_version, "settings_version": a.settings_version})
 
 
-def create_app(*, store=None, token_service=None, planner=None, mock_dir=None, test_code=None) -> Flask:
+def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, mock_dir=None,
+               test_code=None) -> Flask:
     from app.auth_tokens import LocalTokenService
     from app.store import MemoryStore
 
     app = Flask(__name__)
     store = store or MemoryStore()
     tokens = token_service or LocalTokenService()
-    planner = planner or UnavailablePlanner()
     holder: dict = {}
+    api_key = _read_secret("ANTHROPIC_API_KEY")
+    agent_sdk = agent_sdk or (default_sdk(api_key) if api_key else None)
+
+    def planner_for(settings):
+        """測試注入的 planner 優先；否則有金鑰就用真實客戶端，沒有就一律走服務台備援(AC-NFR01.3)。"""
+        if planner is not None:
+            return planner
+        if api_key:
+            return ClaudePlannerClient(api_key, system_prompt=_prompt(settings, "planner"), sdk_client=agent_sdk)
+        return UnavailablePlanner()
+
+    def agent_checker_for(settings, visit, static_flow):
+        if agent_sdk is None:
+            def unavailable(output):
+                raise CheckUnavailable("沒有 ANTHROPIC_API_KEY，拿不到檢查結果")
+            return unavailable
+        return make_agent_checker(agent_sdk, system_prompt=_prompt(settings, "checker"), flow=static_flow,
+                                  orders=visit.orders, completed=visit.completed,
+                                  timeout_seconds=settings.call_timeout_seconds)
 
     def state() -> _State:
         if "s" not in holder:
@@ -196,8 +234,9 @@ def create_app(*, store=None, token_service=None, planner=None, mock_dir=None, t
         fallback = make_desk_fallback(static, start_node, accessibility_need=need)
         rule_checker = make_rule_checker(static, patient_orders=visit.orders, completed=visit.completed,
                                          current_node=start_node, accessibility_need=need)
-        result = run_plan(plan_input, client=planner, guard_ctx=ctx, settings=settings.to_pipeline_settings(),
-                          rule_checker=rule_checker, agent_checker=None, desk_fallback=fallback)
+        result = run_plan(plan_input, client=planner_for(settings), guard_ctx=ctx, settings=settings.to_pipeline_settings(),
+                          rule_checker=rule_checker, desk_fallback=fallback,
+                          agent_checker=agent_checker_for(settings, visit, static_flow=settings.flow))
         plan_id = s.next_id("PLAN")
         digest = plan_input.digest()
         s.store.set("ai_plans", plan_id, {

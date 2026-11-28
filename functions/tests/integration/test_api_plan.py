@@ -94,3 +94,21 @@ def test_tc_api_12_out_of_scope_supplement(env, mock_ids):
     assert body["status"] == "out_of_scope"
     assert "服務台" in body["fallback"]["text"]
     assert "next_station" not in body
+
+
+def _set_checker_mode(env, mode):
+    rid = env.client.post("/api/staff/settings-changes", headers=env.staff("STAFF-ADMIN-01"),
+                          json={"changes": {"checker_mode": mode}}).get_json()["request_id"]
+    r = env.client.post(f"/api/staff/requests/{rid}/approve", headers=env.staff("STAFF-ADMIN-02"))
+    assert r.status_code == 200
+
+
+def test_agent_mode_without_key_does_not_publish(env, mock_ids):
+    """檢查者模式為「只用專用 Agent」但沒有金鑰：拿不到檢查結果，不發布，重試用完後轉服務台(AC-03.6)。"""
+    _set_checker_mode(env, "agent")
+    h, vid = _start(env, mock_ids)
+    r = _plan(env, h, vid, "抽血", start_node=START)
+    body = r.get_json()
+    assert r.status_code == 200 and body["status"] == "fallback"
+    assert body["fallback"]["kind"] == "retries_exhausted"
+    assert len(env.planner.calls) == 4  # 第一次＋重試 3 次(D-011)

@@ -121,13 +121,13 @@
 
 | 模組 | 測試檔 | 對應案例 |
 |---|---|---|
-| A-PLAN | `functions/tests/ai/test_planner.py` | TC-TIME-01～04、TC-HELP-05、TC-SCOPE-01～03 |
-| A-CHECK | `functions/tests/ai/test_agent_checker.py` | TC-CHK-02～04 |
+| A-PLAN | `functions/tests/ai/test_planner.py` | TC-AICALL-01～08、TC-TIME-01／02／04、TC-HELP-05、TC-SCOPE-01／03 |
+| A-CHECK | `functions/tests/ai/test_agent_checker.py` | TC-CHK-02～04、TC-AGENT-01～03 |
 
-- [ ] 7.1 寫測試(以錄製或假的回應為主，真實呼叫只做煙霧測試)
-- [ ] 7.2 執行測試，確認失敗
-- [ ] 7.3 實作
-- [ ] 7.4 執行測試，確認通過
+- [x] 7.1 寫測試(以錄製或假的回應為主，真實呼叫只做煙霧測試)
+- [x] 7.2 執行測試，確認失敗
+- [x] 7.3 實作
+- [x] 7.4 執行測試，確認通過(真實 API 煙霧測試 TC-AICALL-08 待金鑰，目前略過)
 
 ## 階段 8：後端 API 與 Emulator 整合
 
