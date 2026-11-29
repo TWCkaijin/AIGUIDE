@@ -11,3 +11,5 @@
    - 在 `tasks.md` 打勾
    - 在 `DEVLOG.md`(開發日誌)記一筆
    - 做一次存檔(git commit)
+
+@AGENTS.md

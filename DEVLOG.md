@@ -276,3 +276,10 @@
 - 在完整 Emulator(Hosting 5100)用瀏覽器走過：登入(自訂憑證換 ID 憑證成功)→送出今日事務→要求選起點→選「掛號報到櫃檯」→沒有金鑰，顯示服務台備援文字與路線。
 - **未完成**：10.2(人工抽查 AI 說明文字，D-022)需要真實金鑰；沒有金鑰，TC-EX-01 的「AI 真的挑對候選與路線」也只能以假 AI 驗證。Emulator 已關閉。
 - 觀察：站點完成登錄沒有對外 API 與畫面，端到端的第 4 步以測試直接寫入後端狀態；正式展示需要補。
+
+## 2026-11-30 — 安裝 apple-hig 技能並起草 DESIGN.md
+
+- 讀取使用者提供的《Apple 設計規範 AI 操作指南》(ChatGPT 連結需登入，改用檔案)。依指南在專案安裝 `daft2/apple-hig-skill` 的 `apple-hig`(`--agent claude-code --copy`，使用者授權)：`.claude/skills/apple-hig/` 8 個檔案完整，`skills-lock.json` 記錄來源。本專案是 Web，不裝 SwiftUI 技能。已讀過 `SKILL.md` 與 `CHECKLIST.md`，沒有可執行腳本。
+- 新增 `AGENTS.md`(介面設計規則，指南第四節依 Web 調整)，`CLAUDE.md` 末尾加一行 `@AGENTS.md`(經使用者同意，原有 6 條規則未動)。
+- 起草 `DESIGN.md`(草稿)：病人端手機優先 iOS 風格、後台 Apple 風格桌面 Web；6 項待確認(Q1～Q6)等使用者核對。尚未改任何畫面程式。
+- 未驗證：HIG 內容為第三方整理(2026 年 8 月版)，尚未逐章對照 Apple 現行官方頁面。
