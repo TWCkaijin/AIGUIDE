@@ -23,7 +23,10 @@ export function PlanView({ plan }: { plan: PlanResult }) {
           下一站：<strong data-testid="next-station">{plan.next_station.name}</strong>
         </p>
         <RouteList ids={plan.route_node_ids ?? []} />
-        <p>{plan.explanation}</p>
+        <p>
+          <span className="badge">AI 說明</span>
+          {plan.explanation}
+        </p>
       </section>
     )
   }

@@ -29,6 +29,7 @@ describe('AI 對話頁', () => {
     expect(route).toHaveTextContent('測試一樓大廳')
     expect(route).toHaveTextContent('測試抽血站')
     expect(screen.getByText('請先往大廳，再搭電梯到二樓。')).toBeInTheDocument()
+    expect(screen.getByText('AI 說明')).toBeInTheDocument() // TC-UI-28
     expect((api.plan as ReturnType<typeof vi.fn>).mock.calls[0].slice(0, 2)).toEqual(['VISIT-MOCK-TEST01', '抽血'])
   })
 

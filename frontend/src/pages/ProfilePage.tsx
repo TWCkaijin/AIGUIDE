@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import type { Me } from '../types'
 
 export function ProfilePage() {
-  const { api } = useApp()
+  const { api, logout } = useApp()
+  const navigate = useNavigate()
   const [me, setMe] = useState<Me | null>(null)
   useEffect(() => {
     let alive = true
@@ -30,6 +32,16 @@ export function ProfilePage() {
           </ul>
         </>
       )}
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => {
+          logout()
+          navigate('/login')
+        }}
+      >
+        登出
+      </button>
     </div>
   )
 }

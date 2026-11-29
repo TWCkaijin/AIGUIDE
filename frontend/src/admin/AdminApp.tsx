@@ -67,21 +67,23 @@ export function AdminApp() {
   const current = selected && session.tabs.includes(selected) ? selected : session.tabs[0]
   return (
     <div className="admin">
-      <header>
+      <aside className="admin-side">
         <h1>後台</h1>
-        <span>{session.uid}</span>
-        <button type="button" className="link" onClick={logout}>
+        <p className="who">{session.uid}</p>
+        <div role="tablist" aria-label="後台分頁" aria-orientation="vertical">
+          {session.tabs.map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={t === current} onClick={() => setSelected(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="secondary" onClick={logout}>
           登出
         </button>
-      </header>
-      <div role="tablist" aria-label="後台分頁">
-        {session.tabs.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={t === current} onClick={() => setSelected(t)}>
-            {t}
-          </button>
-        ))}
+      </aside>
+      <div role="tabpanel" className="admin-main">
+        {current && <Panel tab={current} />}
       </div>
-      <div role="tabpanel">{current && <Panel tab={current} />}</div>
     </div>
   )
 }

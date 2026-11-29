@@ -9,7 +9,8 @@ describe('HelpButton', () => {
   it('按下後送出通報並顯示已通報', async () => {
     const { api } = renderWithApp(<HelpButton />)
     await userEvent.setup().click(screen.getByRole('button', { name: '我需要求助' }))
-    expect(api.help).toHaveBeenCalledTimes(1)
+    expect(api.help).toHaveBeenCalledTimes(1) // 一次點擊直接通報，沒有確認視窗(TC-UI-27)
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(await screen.findByText(/已通報護理站與服務台/)).toBeInTheDocument()
   })
 
