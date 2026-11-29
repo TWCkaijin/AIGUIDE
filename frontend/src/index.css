@@ -1,111 +1,25 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
-}
+:root { font-family: system-ui, "Noto Sans TC", sans-serif; line-height: 1.6; color: #1f2933; background: #f7f9fb; }
+body { margin: 0; }
+.layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.sidebar { background: #fff; border-right: 1px solid #d9e2ec; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+.sidebar nav { display: flex; flex-direction: column; gap: 8px; }
+.sidebar a { padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
+.sidebar a.active { background: #e6f0ff; font-weight: 600; }
+main { padding: 24px; max-width: 760px; }
+label { display: block; margin-top: 12px; font-weight: 600; }
+input, select, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
+textarea { min-height: 80px; }
+button { margin-top: 12px; padding: 8px 14px; font: inherit; cursor: pointer; }
+button.link { background: none; border: 0; color: #2457c5; text-align: left; padding: 8px 10px; margin: 0; }
+.help-button { width: 100%; background: #c62828; color: #fff; border: 0; border-radius: 8px; font-weight: 700; padding: 14px; }
+.tag { margin-left: 8px; padding: 2px 6px; border-radius: 4px; background: #fff3cd; color: #5c4400; }
+.plan { background: #fff; border: 1px solid #d9e2ec; border-radius: 8px; padding: 12px 16px; margin-top: 16px; }
+.login { margin: 48px auto; }
+.admin { padding: 16px 24px; }
+.admin header { display: flex; align-items: center; gap: 16px; }
+[role="tablist"] { display: flex; gap: 4px; border-bottom: 1px solid #d9e2ec; }
+[role="tab"] { margin: 0; border: 1px solid transparent; background: none; }
+[role="tab"][aria-selected="true"] { border-color: #d9e2ec; border-bottom-color: #fff; background: #fff; font-weight: 700; }
+[role="tabpanel"] { max-width: 720px; padding: 16px 0; }
+.field { display: grid; gap: 4px; }
+@media (max-width: 640px) { .layout { grid-template-columns: 1fr; } .sidebar { border-right: 0; border-bottom: 1px solid #d9e2ec; } }

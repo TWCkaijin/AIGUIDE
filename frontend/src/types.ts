@@ -1,0 +1,102 @@
+export type Session =
+  | { kind: 'patient'; idToken: string; uid: string }
+  | { kind: 'staff'; idToken: string; uid: string; role: string; tabs: string[]; department: string | null }
+
+export interface Estimate {
+  text: string
+  tag: string | null
+}
+
+export interface QueueDisplay {
+  wait_text: string
+  number_text: string
+  source_label: string
+}
+
+export interface Fallback {
+  kind: string
+  text: string
+  route_node_ids: string[]
+  needs_start_selection: boolean
+}
+
+export interface PlanResult {
+  status: string
+  plan_id?: string
+  message?: string
+  patient_name?: string
+  next_station?: { id: string; name: string }
+  route_node_ids?: string[]
+  explanation?: string
+  walk_estimate?: Estimate
+  total_estimate?: Estimate
+  queue?: QueueDisplay
+  show_help_button?: boolean
+  fallback?: Fallback
+}
+
+export interface StaticData {
+  data_version: string
+  hospital_name: string
+  floors: { id: string; name: string }[]
+  nodes: { id: string; name: string; floor: string; kind: string }[]
+  edges: { id: string; from: string; to: string; length_m: number; accessible: boolean; open: boolean }[]
+  stations: { id: string; name: string; node_id: string; role: string | null }[]
+  service_desks: { id: string; name: string; node_id: string; primary: boolean }[]
+  landmarks: { id: string; name: string; node_id: string }[]
+  steps: { id: string; name: string; station: string; requires: string[]; when: string }[]
+}
+
+export interface Me {
+  name: string
+  accessibility_need: boolean
+  today_text: string | null
+  itinerary: { step_id: string; name: string; station_name: string; done: boolean }[]
+}
+
+export interface HelpAlert {
+  name: string
+  location_text: string
+  accessibility_need?: boolean
+}
+
+export interface DemoExample {
+  id: string
+  value: string
+  title: string
+  description: string
+  label: string
+}
+
+export interface ChangeRequest {
+  id: string
+  kind: 'data' | 'settings'
+  submitter: string
+  payload: unknown
+  status: 'pending' | 'approved' | 'rejected'
+  history: { action: string; by: string; reason?: string }[]
+}
+
+export interface RequestsResponse {
+  active: { data_version: string; settings_version: string }
+  requests: ChangeRequest[]
+}
+
+export interface Api {
+  login(mockId: string, code: string): Promise<{ token: string }>
+  staffLogin(accountId: string, code: string): Promise<{ token: string; role: string; tabs: string[]; department: string | null }>
+  me(): Promise<Me>
+  staticData(): Promise<StaticData>
+  createVisit(): Promise<{ visit_id: string }>
+  plan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
+  replan(visitId: string, supplement: string, startNode?: string): Promise<PlanResult>
+  proxyPlan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
+  help(location?: unknown): Promise<{ alert_id: string }>
+  helpAlerts(): Promise<{ alerts: HelpAlert[] }>
+  demoExamples(): Promise<{ examples: DemoExample[] }>
+  requests(): Promise<RequestsResponse>
+  submitSettings(changes: Record<string, unknown>): Promise<{ request_id: string }>
+  submitDataChange(department: string, patch: unknown): Promise<{ request_id: string }>
+  approve(requestId: string): Promise<unknown>
+  reject(requestId: string, reason: string): Promise<unknown>
+}

@@ -18,7 +18,10 @@ from rules.help_alert import HelpBoard, build_help_alert, help_prompt
 from rules.notify import NotificationCenter
 from rules.output_guard import GuardContext
 from rules.plan_pipeline import CheckUnavailable, PlanInput, run_plan
+from rules.candidates import applies
+from rules.demo_drafts import list_examples
 from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
+from rules.queue_mock import MockQueue, format_estimate
 from rules.rbac import (
     Account, Forbidden, approve_request, authorize, reject_request, submit_data_change,
     submit_settings_change, visible_tabs,
@@ -66,6 +69,9 @@ class _State:
         accounts = json.loads((Path(mock_dir) / "accounts.json").read_text(encoding="utf-8"))["accounts"]
         self.accounts = {a["id"]: Account(a["id"], a["role"], a.get("department"),
                                           frozenset(a.get("permissions", []))) for a in accounts}
+        queue_file = Path(mock_dir) / "queue.json"  # 草稿(D-045)；缺檔時所有站點顯示「暫無資料」
+        self.queue = MockQueue(json.loads(queue_file.read_text(encoding="utf-8")).get("queue", {})
+                               if queue_file.is_file() else {})
         self.test_code = test_code
         self.store = store
         self.notifier = NotificationCenter()
@@ -145,6 +151,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             holder["s"] = _State(directory, code, store)
         return holder["s"]
 
+    app.config["STATE_GETTER"] = state
+
     def fail(message, status):
         return jsonify(error=message), status
 
@@ -203,7 +211,60 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                 code.encode(), s.test_code.encode()):
             return fail("帳號或驗證碼錯誤", 401)
         return jsonify(token=tokens.issue(acc.id, {"role": acc.role, "department": acc.department}),
-                       role=acc.role, tabs=visible_tabs(acc))
+                       role=acc.role, tabs=visible_tabs(acc), department=acc.department)
+
+    # ---- 前端用唯讀 API(D-045) ----
+    @app.get("/api/me")
+    @require("patient")
+    def me():
+        s = state()
+        _, visit = s.get_or_create_visit(g.claims["uid"])
+        patient = s.patients[visit.patient_id]
+        static = s.versions.static()
+        done = visit.completed
+        steps = [{"step_id": st.id, "name": st.name, "station_name": static.station_names[st.station],
+                  "done": st.id in done}
+                 for st in static.require_steps() if applies(st.when, visit.orders)]
+        return jsonify(name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
+                       today_text=visit.today_text, itinerary=steps)
+
+    @app.get("/api/static")
+    @require()
+    def static_data():
+        s = state()
+        static, layout = s.versions.static(), s.versions.map_layout()
+        station_role = {x["id"]: x["role"] for x in s.raw["stations"]["stations"]}
+        return jsonify(
+            data_version=static.version, hospital_name=layout["hospital_name"], floors=layout["floors"],
+            nodes=layout["nodes"],
+            edges=[{"id": e.id, "from": e.a, "to": e.b, "length_m": e.length_m, "accessible": e.accessible,
+                    "open": e.open} for e in static.edges],
+            stations=[{"id": sid, "name": name, "node_id": static.station_nodes[sid],
+                       "role": station_role.get(sid)} for sid, name in static.station_names.items()],
+            service_desks=[{"id": d.id, "name": d.name, "node_id": d.node_id, "primary": d.primary}
+                           for d in static.service_desks],
+            landmarks=[{"id": x.id, "name": x.name, "node_id": x.node_id} for x in static.landmarks],
+            steps=[{"id": st.id, "name": st.name, "station": st.station, "requires": list(st.requires),
+                    "when": st.when} for st in static.require_steps()])
+
+    @app.get("/api/staff/demo-examples")
+    @require("staff")
+    def demo_examples():
+        authorize(account(), "settings_edit")
+        return jsonify(examples=[{"id": e.id, "value": e.value, "title": e.title,
+                                  "description": e.description, "label": e.label}
+                                 for e in list_examples("checker_mode")])
+
+    @app.get("/api/staff/requests")
+    @require("staff")
+    def list_requests():
+        authorize(account(), "version_history")
+        s = state()
+        a = s.versions.active
+        return jsonify(active={"data_version": a.data_version, "settings_version": a.settings_version},
+                       requests=[{"id": r.id, "kind": r.kind, "submitter": r.submitter, "payload": r.payload,
+                                  "status": r.status, "history": r.history}
+                                 for r in s.versions.requests.values()])
 
     # ---- 規劃 ----
     def run_planning(vid: str, visit: Visit, text: str, start_node):
@@ -250,7 +311,13 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         body: dict = {"status": result.status, "plan_id": plan_id}
         if result.status == "published":
             out = result.output
-            body.update(next_station={"id": out["next_station_id"],
+            walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
+            q = s.queue.display(out["next_station_id"])
+            body.update(walk_estimate={"text": walk.text, "tag": walk.tag},
+                        total_estimate={"text": total.text, "tag": total.tag},
+                        queue={"wait_text": q.wait_text, "number_text": q.number_text,
+                               "source_label": q.source_label},
+                        next_station={"id": out["next_station_id"],
                                       "name": static.station_names[out["next_station_id"]]},
                         route_node_ids=out["route_node_ids"], explanation=out["explanation"],
                         walk_minutes_estimate=out["walk_minutes_estimate"],
@@ -322,7 +389,12 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         text = (request.get_json(silent=True) or {}).get("text")
         check_text(text)
         _, visit = s.get_or_create_visit(vid[len("VISIT-"):])
-        return do_plan(vid, visit, text)
+        resp = do_plan(vid, visit, text)
+        if hasattr(resp, "get_json") and resp.status_code == 200:
+            body = resp.get_json()
+            body["patient_name"] = s.patients[visit.patient_id]["name"]
+            return jsonify(body)
+        return resp
 
     # ---- 求助 ----
     @app.post("/api/help")

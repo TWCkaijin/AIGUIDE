@@ -1,0 +1,157 @@
+"""前端用唯讀 API(TC-READ-01～12；D-045)。"""
+import json
+from dataclasses import replace
+
+import pytest
+
+from tests.integration.conftest import MOCK_DIR, good_output
+
+START = "N1_REGISTRATION"
+
+
+def _with(a, d):
+    def step(plan_input):
+        r = good_output(plan_input)
+        data = dict(r.data)
+        data.update(walk_minutes_estimate=a, total_minutes_estimate=d)
+        return replace(r, data=data)
+    return step
+
+
+def _plan(env, mock_ids, name="林曉安"):
+    h = env.patient(name, mock_ids)
+    vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
+    r = env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "抽血", "start_node": START})
+    assert r.status_code == 200
+    return r.get_json()
+
+
+def test_tc_read_01_me(env, mock_ids):
+    h = env.patient("林曉安", mock_ids)
+    r = env.client.get("/api/me", headers=h)
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["name"] == "林曉安" and body["accessibility_need"] is False
+    assert [s["name"] for s in body["itinerary"]] == ["掛號報到", "看診", "抽血", "等待報告", "批價繳費", "領藥"]
+    for key in ("orders", "age", "sex", "mock_id"):
+        assert key not in body
+        assert all(key not in s for s in body["itinerary"])
+
+
+def test_tc_read_02_me_done(env, mock_ids):
+    h = env.patient("林曉安", mock_ids)
+    vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
+    # 站點登錄完成沒有對外 API(D-045)：直接寫入後端狀態模擬站點人員
+    state = env.client.application.config["STATE_GETTER"]()
+    state.visits[vid].complete_step("STEP_REGISTRATION", 1.0)
+    items = env.client.get("/api/me", headers=h).get_json()["itinerary"]
+    done = {s["step_id"]: s["done"] for s in items}
+    assert done["STEP_REGISTRATION"] is True
+    assert not any(v for k, v in done.items() if k != "STEP_REGISTRATION")
+
+
+def test_tc_read_03_me_auth(env, mock_ids):
+    assert env.client.get("/api/me").status_code == 401
+    assert env.client.get("/api/me", headers=env.staff("STAFF-NS-01")).status_code == 403
+
+
+def test_tc_read_04_static(env, mock_ids):
+    body = env.client.get("/api/static", headers=env.patient("林曉安", mock_ids)).get_json()
+    assert body["data_version"]
+    assert {f["id"] for f in body["floors"]} == {"1F", "2F"}
+    node = next(n for n in body["nodes"] if n["id"] == "N1_REGISTRATION")
+    assert node["name"] == "掛號報到櫃檯" and node["floor"] == "1F" and node["kind"] == "station"
+    assert body["edges"] and body["stations"] and body["service_desks"] and body["landmarks"] and body["steps"]
+    assert env.client.get("/api/static").status_code == 401
+    assert env.client.get("/api/static", headers=env.staff("STAFF-NS-01")).status_code == 200
+
+
+def test_tc_read_05_estimates_tagged(make_env, mock_ids):
+    env = make_env([_with(3, 20)])
+    body = _plan(env, mock_ids)
+    assert body["walk_estimate"] == {"text": "3", "tag": "AI 估計（原型示意）"}
+    assert body["total_estimate"] == {"text": "20", "tag": "AI 估計（原型示意）"}
+
+
+def test_tc_read_06_half_estimate(make_env, mock_ids):
+    env = make_env([_with(3, None)])
+    body = _plan(env, mock_ids)
+    assert body["walk_estimate"]["tag"] == "AI 估計（原型示意）"
+    assert body["total_estimate"] == {"text": "暫無估計", "tag": None}
+
+
+def test_tc_read_07_zero_negative(make_env, mock_ids):
+    env = make_env([_with(0, -3)])
+    body = _plan(env, mock_ids)
+    assert body["status"] == "published"
+    assert body["walk_estimate"] == {"text": "暫無估計", "tag": None}
+    assert body["total_estimate"] == {"text": "暫無估計", "tag": None}
+
+
+def _queue_file():
+    p = MOCK_DIR / "queue.json"
+    if not p.is_file():
+        pytest.skip("mock_data_draft/queue.json 不存在(D-045)")
+    return json.loads(p.read_text(encoding="utf-8"))["queue"]
+
+
+def test_tc_read_08_queue(env, mock_ids):
+    queue = _queue_file()
+    body = _plan(env, mock_ids)
+    sid = body["next_station"]["id"]
+    row = queue.get(sid, {})
+    q = body["queue"]
+    assert q["source_label"] == "模擬叫號資料"
+    assert q["wait_text"] == (str(row["wait_minutes"]) if "wait_minutes" in row else "暫無資料")
+    assert q["number_text"] == (str(row["current_number"]) if "current_number" in row else "暫無資料")
+
+
+def test_tc_read_09_queue_missing(env, tmp_path, mock_ids):
+    # 沒有 queue.json 的資料夾：所有站點都是「暫無資料」
+    import shutil
+    from app import create_app
+    from app.auth_tokens import LocalTokenService
+    from app.store import MemoryStore
+    from ai.fake_client import FakePlannerClient
+    from tests.integration.conftest import TEST_CODE
+    d = tmp_path / "mock"
+    shutil.copytree(MOCK_DIR, d, ignore=shutil.ignore_patterns("queue.json"))
+    app = create_app(store=MemoryStore(), token_service=LocalTokenService(),
+                     planner=FakePlannerClient([good_output]), mock_dir=d, test_code=TEST_CODE)
+    c = app.test_client()
+    tok = c.post("/api/auth/login", json={"mock_id": mock_ids["林曉安"], "code": TEST_CODE}).get_json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    vid = c.post("/api/visits", headers=h).get_json()["visit_id"]
+    q = c.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "抽血", "start_node": START}).get_json()["queue"]
+    assert q["wait_text"] == "暫無資料" and q["number_text"] == "暫無資料"
+
+
+def test_tc_read_10_demo_examples(env):
+    r = env.client.get("/api/staff/demo-examples", headers=env.staff("STAFF-ADMIN-01"))
+    assert r.status_code == 200
+    ex = r.get_json()["examples"]
+    assert [e["value"] for e in ex] == ["rules", "agent", "both"]
+    assert all(e["label"] == "範例" for e in ex)
+    assert env.client.get("/api/staff/demo-examples", headers=env.staff("STAFF-DEPT-LAB")).status_code == 403
+
+
+def test_tc_read_11_requests(env):
+    dept = env.staff("STAFF-DEPT-LAB")
+    admin = env.staff("STAFF-ADMIN-01")
+    r = env.client.post("/api/staff/settings-changes", headers=admin, json={"changes": {"checker_mode": "both"}})
+    assert r.status_code == 201
+    body = env.client.get("/api/staff/requests", headers=admin).get_json()
+    assert body["active"]["data_version"] and body["active"]["settings_version"]
+    assert [x["kind"] for x in body["requests"]] == ["settings"]
+    assert body["requests"][0]["status"] and body["requests"][0]["history"]
+    assert env.client.get("/api/staff/requests", headers=dept).status_code == 403
+
+
+def test_tc_read_12_proxy_patient_name(env, mock_ids):
+    desk = env.staff("STAFF-SD-01")
+    vid = f"VISIT-{mock_ids['黃宜蓁']}"
+    r = env.client.post(f"/api/visits/{vid}/proxy-plan", headers=desk,
+                        json={"text": "看診後領藥", "start_node": START})
+    assert r.status_code == 200 and r.get_json()["patient_name"] == "黃宜蓁"
+    r = env.client.post("/api/visits/VISIT-MOCK-ZZZZZZ/proxy-plan", headers=desk, json={"text": "x"})
+    assert r.status_code == 404

@@ -234,6 +234,12 @@ firebase emulators:start --project demo-aiguide
 | `POST /api/staff/settings-changes` | 護理行政 | 送出模型設定變更 |
 | `POST /api/staff/requests/<id>/approve`、`/reject` | 護理行政 | 審核或簽核、駁回(需理由) |
 | `POST /api/staff/push-orders` | 護理行政(模擬操作) | 模擬醫囑推送 |
+| `GET /api/me` | 病人 | 姓名、無障礙需求、今日事務與今日行程步驟(不含醫囑代碼與病歷，D-045) |
+| `GET /api/static` | 已登入者 | 目前生效版本的樓層、節點、路段、站點、服務台、地標、流程步驟(D-045) |
+| `GET /api/staff/demo-examples` | 護理行政 | 「檢查者模式」範例清單，每份標示「範例」(D-038、D-045) |
+| `GET /api/staff/requests` | 護理行政 | 送審紀錄(含簽核歷程)與目前生效版本組合(D-045) |
+
+規劃回覆在 `published` 時額外帶 `walk_estimate`、`total_estimate`(顯示文字與標示，R-QUEUE `format_estimate`)與 `queue`(下一站的模擬叫號顯示，R-QUEUE `MockQueue`，資料來自 `queue.json`，缺檔時為「暫無資料」，D-045)。
 
 Flask 路由只做驗證憑證、檢查輸入與呼叫規則模組；就醫識別碼固定為 `VISIT-{模擬身分}`(病人或服務台代填時沒有就醫文件就建立)；寫入的資料同步鏡射到 Firestore(`visits`、`ai_plans`、`guide_sessions`、`notifications`、`help_alerts`、`change_requests`)。原型的版本與審核狀態保存在後端程序記憶體，重新啟動後回到初始版本，只有鏡射的紀錄保留(已知限制)。
 

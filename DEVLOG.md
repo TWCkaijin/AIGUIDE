@@ -258,3 +258,14 @@
 - **未驗證**：TC-AICALL-08 真實 API 煙霧測試——目前沒有 `ANTHROPIC_API_KEY`(環境變數與 `functions/.secret.local` 都沒有)，已略過。拿到金鑰後執行 `ANTHROPIC_API_KEY=... pytest tests/ai -k smoke`。
 - 我自行解讀、請小組確認(D-044)：429 與金鑰錯誤直接轉服務台備援；檢查者與規劃用同一個模型；回應被截斷算計入重試。
 - 已知缺口：結構化輸出的 Schema 保證格式，但真實模型是否照 `planner.system.md` 的規格原文挑對候選與路線，只有真實呼叫才能驗，屬階段 10 的人工抽查(D-022)。
+
+## 2026-11-29 — 階段 9：前端(病人端 6 個畫面與後台)
+
+- 發現缺口並請示：文件沒寫前端如何取得地圖、導覽資料、個人資訊與叫號資料。使用者選「新增唯讀 API」，記為 D-045。
+- 先改文件：D-045、design.md 7.5(新增 `GET /api/me`、`/api/static`、`/api/staff/demo-examples`、`/api/staff/requests`，規劃回覆新增 (a)(d) 顯示文字與叫號)、test-cases.md 2.25(TC-READ-01～12)與 2.26(TC-UI-01～24)，總數 254。
+- 草擬模擬叫號資料 `mock_data_draft/queue.json`(本機草稿不進版控；刻意缺幾項以展示「暫無資料」)，README、REVIEW 已補列，待小組核對。
+- 先寫測試並跑一次：後端 `test_api_read.py` 11 個失敗；前端 10 個測試檔因缺模組全數載入失敗。
+- 實作：後端唯讀 API、`VersionStore.map_layout`、員工登入多回 `department`、代填回覆帶 `patient_name`；前端 Vite + React + react-router，`AppContext`(登入時把自訂憑證換成 ID 憑證，D-043)、6 個病人端畫面＋側邊欄求助、後台 7 個分頁(只渲染後端回傳的分頁)。
+- 結果：前端 33 通過；後端 348 通過、3 略過；`npm run build`(含型別檢查)通過；oxlint 只有 2 個警告。
+- 我自行解讀、請小組確認(D-045)：服務台以「輸入模擬身分」找病人，送出後才看到姓名；叫號資料為靜態檔；模型設定分頁目前只有「檢查者模式」與「重試上限」兩欄(提示詞、流程依賴表、工具、逾時等欄位的編輯畫面未做)；求助通報以每 5 秒輪詢取代即時推送；重新整理頁面會登出(沒有保存登入狀態)。
+- 未驗證／未做：畫面尚未在瀏覽器對真實 Emulator 走過一遍(留給階段 10)；求助後「前往顯眼地標」的路線引導，後端求助 API 沒回傳，前端只顯示已通報訊息；Firebase 正式專案設定(`VITE_FIREBASE_*`)尚未決定，目前預設 `demo-aiguide` 並在 localhost 連 Auth Emulator。

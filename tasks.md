@@ -148,13 +148,14 @@
 
 | 範圍 | 測試檔 | 對應案例 |
 |---|---|---|
-| 病人端 | `frontend/src/pages/__tests__/*.test.tsx`、`frontend/src/__tests__/routes.test.tsx` | NFR-03、TC-TIME-01～03、TC-HELP-01、TC-PROP-M4／M5 |
-| 後台 | `frontend/src/admin/__tests__/*.test.tsx` | FR-26、FR-27、TC-PROXY-03 |
+| 病人端 | `frontend/src/pages/__tests__/*.test.tsx`、`frontend/src/__tests__/routes.test.tsx`、`frontend/src/components/__tests__/HelpButton.test.tsx` | NFR-03、TC-TIME-01～03、TC-HELP-01、TC-PROP-M4／M5、TC-UI-01～17 |
+| 後台 | `frontend/src/admin/__tests__/*.test.tsx` | FR-26、FR-27、TC-PROXY-03、TC-UI-18～24 |
+| 前端用唯讀 API(D-045) | `functions/tests/integration/test_api_read.py` | TC-READ-01～12 |
 
-- [ ] 9.1 寫前端測試(Vitest + React Testing Library)
-- [ ] 9.2 執行測試，確認失敗
-- [ ] 9.3 實作
-- [ ] 9.4 執行測試，確認通過
+- [x] 9.1 寫前端測試(Vitest + React Testing Library)
+- [x] 9.2 執行測試，確認失敗
+- [x] 9.3 實作
+- [x] 9.4 執行測試，確認通過(前端 33 個、後端 348 個通過；`npm run build` 通過)
 
 ## 階段 10：端到端驗收
 

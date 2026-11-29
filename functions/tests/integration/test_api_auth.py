@@ -26,6 +26,8 @@ def test_tc_api_03_staff_login_tabs(env, test_code):
         r = env.client.post("/api/staff/login", json={"account_id": account_id, "code": test_code})
         assert r.status_code == 200, account_id
         assert r.get_json()["tabs"] == tabs and r.get_json()["token"]
+    r = env.client.post("/api/staff/login", json={"account_id": "STAFF-DEPT-LAB", "code": test_code})
+    assert r.get_json()["department"] == "檢驗科"  # 前端部門資訊分頁固定本部門(D-045)
 
 
 def test_tc_api_04_staff_login_rejected(env, test_code):

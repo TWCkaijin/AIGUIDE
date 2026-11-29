@@ -125,6 +125,12 @@ class VersionStore:
                "flow": self.settings_versions[combo.settings_version].flow}
         return StaticData.from_raw(copy.deepcopy(raw), version=combo.data_version)
 
+    def map_layout(self, combo: VersionCombo | None = None) -> dict:
+        """樓層與節點的顯示資料(樓層、節點種類)，唯讀副本；路段仍以 static() 為準。"""
+        m = self._data[(combo or self.active).data_version]["map"]
+        return {"floors": copy.deepcopy(m["floors"]), "nodes": copy.deepcopy(m["nodes"]),
+                "hospital_name": m.get("hospital_name", "")}
+
     def plan_record(self, *, plan_input_digest: str) -> dict:
         return {"data_version": self.active.data_version, "settings_version": self.active.settings_version,
                 "plan_input_digest": plan_input_digest}
