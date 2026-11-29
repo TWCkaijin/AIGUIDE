@@ -414,7 +414,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         s.help_board.submit(alert)
         aid = s.next_id("HELP")
         s.store.set("help_alerts", aid, {"id": aid, "user_id": g.claims["uid"], **alert.to_dict()})
-        return jsonify(alert_id=aid), 201
+        lm = alert.landmark
+        landmark = None if lm is None else {"id": lm.id, "name": lm.name,
+                                           "route_node_ids": list(lm.route_node_ids), "length_m": lm.length_m}
+        return jsonify(alert_id=aid, landmark=landmark), 201
 
     @app.get("/api/staff/help-alerts")
     @require("staff")

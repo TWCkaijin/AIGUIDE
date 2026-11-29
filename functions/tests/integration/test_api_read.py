@@ -155,3 +155,15 @@ def test_tc_read_12_proxy_patient_name(env, mock_ids):
     assert r.status_code == 200 and r.get_json()["patient_name"] == "黃宜蓁"
     r = env.client.post("/api/visits/VISIT-MOCK-ZZZZZZ/proxy-plan", headers=desk, json={"text": "x"})
     assert r.status_code == 404
+
+
+def test_tc_read_13_help_landmark(env, mock_ids):
+    h = env.patient("陳志遠", mock_ids)
+    r = env.client.post("/api/help", headers=h, json={"location": {"kind": "station", "station_id": "ST_RADIOLOGY"}})
+    assert r.status_code == 201
+    lm = r.get_json()["landmark"]
+    assert lm["name"] == "大廳大型時鐘" and lm["route_node_ids"][0] == "N1_RADIOLOGY"
+    assert lm["route_node_ids"][-1] == "N1_LANDMARK_CLOCK"
+    h2 = env.patient("林曉安", mock_ids)
+    r = env.client.post("/api/help", headers=h2, json={})
+    assert r.status_code == 201 and r.get_json()["landmark"] is None

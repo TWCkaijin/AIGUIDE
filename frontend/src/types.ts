@@ -54,6 +54,13 @@ export interface Me {
   itinerary: { step_id: string; name: string; station_name: string; done: boolean }[]
 }
 
+export interface Landmark {
+  id: string
+  name: string
+  route_node_ids: string[]
+  length_m: number
+}
+
 export interface HelpAlert {
   name: string
   location_text: string
@@ -91,7 +98,7 @@ export interface Api {
   plan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
   replan(visitId: string, supplement: string, startNode?: string): Promise<PlanResult>
   proxyPlan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
-  help(location?: unknown): Promise<{ alert_id: string }>
+  help(location?: unknown): Promise<{ alert_id: string; landmark?: Landmark | null }>
   helpAlerts(): Promise<{ alerts: HelpAlert[] }>
   demoExamples(): Promise<{ examples: DemoExample[] }>
   requests(): Promise<RequestsResponse>

@@ -5,7 +5,7 @@ import { PlanView } from '../components/PlanView'
 import { StartSelector } from '../components/StartSelector'
 
 export function ChatPage() {
-  const { api, plan, setPlan } = useApp()
+  const { api, plan, setPlan, staticData, setStationId } = useApp()
   const [text, setText] = useState('')
   const [supplement, setSupplement] = useState('')
   const [error, setError] = useState('')
@@ -24,7 +24,10 @@ export function ChatPage() {
     }
   }
 
-  const planText = (start?: string) => () => run((vid) => api.plan(vid, text.trim(), start))
+  const planText = (start?: string) => () => {
+    if (start) setStationId(staticData?.stations.find((s) => s.node_id === start)?.id ?? null)
+    return run((vid) => api.plan(vid, text.trim(), start))
+  }
 
   return (
     <div>

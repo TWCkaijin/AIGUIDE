@@ -24,3 +24,47 @@ describe('HelpButton', () => {
     expect(api).toBeTruthy()
   })
 })
+
+describe('HelpButton 地標引導(DESIGN.md Q5)', () => {
+  const LM = { id: 'LM_CLOCK', name: '測試大型時鐘', route_node_ids: ['N1_REGISTRATION', 'N1_LOBBY'], length_m: 10 }
+
+  it('TC-UI-29 選過起點：求助帶站點，並顯示地標與路線', async () => {
+    const { ChatPage } = await import('../../pages/ChatPage')
+    const { makeApi } = await import('../../test/render')
+    const { PUBLISHED } = await import('../../test/fixtures')
+    const { vi } = await import('vitest')
+    const plan = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 'needs_start_selection', message: '請先選擇你目前所在的站點' })
+      .mockResolvedValueOnce(PUBLISHED)
+    const help = vi.fn().mockResolvedValue({ alert_id: 'HELP-1', landmark: LM })
+    const { api } = renderWithApp(
+      <>
+        <HelpButton />
+        <ChatPage />
+      </>,
+      { api: makeApi({ plan, help }) },
+    )
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('今日事務'), '抽血')
+    await user.click(screen.getByRole('button', { name: '送出' }))
+    await user.selectOptions(await screen.findByLabelText('目前所在站點'), 'N1_REGISTRATION')
+    await user.click(screen.getByRole('button', { name: '確認起點' }))
+    await screen.findByTestId('next-station')
+    await user.click(screen.getByRole('button', { name: '我需要求助' }))
+    expect(api.help).toHaveBeenCalledWith({ kind: 'station', station_id: 'ST_REGISTRATION' })
+    expect(await screen.findByText(/已通報護理站與服務台/)).toBeInTheDocument()
+    expect(screen.getByText(/測試大型時鐘/)).toBeInTheDocument()
+    const route = screen.getByRole('list', { name: '前往地標的路線' })
+    expect(route).toHaveTextContent('測試掛號櫃檯')
+    expect(route).toHaveTextContent('測試一樓大廳')
+  })
+
+  it('TC-UI-30 沒選過起點：只顯示請在原地稍候，不顯示路線', async () => {
+    const { api } = renderWithApp(<HelpButton />)
+    await userEvent.setup().click(screen.getByRole('button', { name: '我需要求助' }))
+    expect(await screen.findByText(/請在原地稍候/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: '前往地標的路線' })).toBeNull()
+    expect(api.help).toHaveBeenCalledWith(undefined)
+  })
+})

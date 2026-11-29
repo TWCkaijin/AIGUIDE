@@ -8,6 +8,9 @@ interface AppValue {
   plan: PlanResult | null
   setPlan: (p: PlanResult | null) => void
   staticData: StaticData | null
+  /** 使用者最近選的起點站(求助時帶上，DESIGN.md Q5)；沒選過為 null */
+  stationId: string | null
+  setStationId: (id: string | null) => void
   loginPatient: (mockId: string, code: string) => Promise<void>
   loginStaff: (accountId: string, code: string) => Promise<void>
   logout: () => void
@@ -27,6 +30,7 @@ export function AppProvider({ api, exchangeToken, initialSession = null, initial
   const [session, setSession] = useState<Session | null>(initialSession)
   const [plan, setPlan] = useState<PlanResult | null>(initialPlan)
   const [staticData, setStaticData] = useState<StaticData | null>(null)
+  const [stationId, setStationId] = useState<string | null>(null)
 
   useEffect(() => {
     setAuthToken(session?.idToken ?? null)
@@ -65,11 +69,12 @@ export function AppProvider({ api, exchangeToken, initialSession = null, initial
     setAuthToken(null)
     setSession(null)
     setPlan(null)
+    setStationId(null)
   }, [])
 
   const value = useMemo(
-    () => ({ api, session, plan, setPlan, staticData, loginPatient, loginStaff, logout }),
-    [api, session, plan, staticData, loginPatient, loginStaff, logout],
+    () => ({ api, session, plan, setPlan, staticData, stationId, setStationId, loginPatient, loginStaff, logout }),
+    [api, session, plan, staticData, stationId, loginPatient, loginStaff, logout],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

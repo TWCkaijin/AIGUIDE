@@ -6,6 +6,7 @@
   --text: #1c1c1e;
   --text-2: #55555b;
   --line: #c6c6c8;
+  --control-line: #8a8a8e; /* 輸入框邊界，與背景對比 ≥3:1(WCAG 1.4.11) */
   --accent: #0a60d8;
   --on-accent: #ffffff;
   --danger: #c4161c;
@@ -26,6 +27,7 @@
     --text: #f2f2f7;
     --text-2: #c7c7cc;
     --line: #48484a;
+    --control-line: #8e8e93;
     --accent: #6cb2ff;
     --on-accent: #00152e;
     --danger: #ff7b7f;
@@ -49,7 +51,7 @@ p, ul, ol, dl { margin: 0.5rem 0; }
 label { display: block; margin-top: 1rem; font-weight: 600; }
 input, select, textarea {
   width: 100%; min-height: 44px; padding: 0.6rem 0.75rem; font: inherit; color: var(--text);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--control-line); border-radius: 10px;
 }
 textarea { min-height: 6rem; }
 button {
@@ -58,7 +60,7 @@ button {
 }
 button:active { filter: brightness(0.85); transform: scale(0.98); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
-button.secondary, .field button { color: var(--accent); background: transparent; border-color: var(--line); }
+button.secondary, .field button { color: var(--accent); background: transparent; border-color: var(--control-line); }
 [role='alert'] { color: var(--danger); font-weight: 600; }
 [role='status'] { color: var(--text-2); }
 .badge, .tag {
