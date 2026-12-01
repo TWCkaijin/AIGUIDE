@@ -3553,91 +3553,141 @@ textarea {
 }
 
 /* ==========================================================================
-   D-054：桌面版型(≥1024px)：左側導覽列取代底部分頁列，內容加寬
+   D-066 前置：桌面分組容器在手機／平板 (<1024px) 保持透明與原順序，不改變行動版外觀
    ========================================================================== */
-@media (min-width: 1024px) {
-  .app {
-    max-width: 1180px;
-    display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    min-height: 100dvh;
-    border-radius: 0;
-  }
+.login-brand-lockup,
+.login-brand-copy {
+  display: contents;
+}
 
-  .app > .topbar {
-    grid-column: 1 / -1;
-  }
+.plan-main,
+.plan-side {
+  display: contents;
+}
 
-  .app > main {
-    grid-column: 2;
-    grid-row: 2;
-    min-width: 0;
-    max-width: 960px;
-    width: 100%;
-    margin: 0 auto;
-    padding-inline: 2rem;
-  }
+.plan-side-title {
+  display: none;
+}
 
-  .app > .tabbar {
-    grid-column: 1;
-    grid-row: 2;
-    position: sticky;
-    top: 4.5rem;
-    bottom: auto;
-    align-self: start;
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(var(--tab-count, 5), 3.25rem);
-    width: auto;
-    margin: 1rem 0.75rem;
-    padding: 0.4rem;
-    border: 1px solid var(--separator);
-    border-radius: 20px;
-    background: var(--bar-bg);
-  }
+.plan-card-published > .plan-main > .plan-hero {
+  order: 1;
+}
 
-  .app > .tabbar .tabbar-slider {
-    top: 0.4rem;
-    left: 0.4rem;
-    right: 0.4rem;
-    bottom: auto;
-    width: auto;
-    height: 3.25rem;
-    transform: translateY(calc(var(--tab-idx, 0) * 100%));
-  }
+.plan-card-published > .plan-side > .timing-dl {
+  order: 2;
+}
 
-  .app > .tabbar .tabbar-slider::after {
-    top: 22%;
-    bottom: 22%;
-    left: 0;
-    right: auto;
-    width: 3px;
-    height: auto;
-  }
+.plan-card-published > .plan-main > .plan-explanation {
+  order: 3;
+}
 
-  .app > .tabbar a {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 0.75rem;
-    padding: 0 1rem;
-    font-size: 0.9375rem;
-    text-align: left;
-  }
+.plan-card-published > .plan-main > .plan-arrival-slot {
+  order: 4;
+}
 
-  .chat-composer {
-    bottom: 0;
-    margin-inline: -2rem;
-    padding-inline: 2rem;
-  }
+.map-workspace {
+  display: flex;
+  flex-direction: column;
+}
 
-  .map-viewport {
-    min-height: 62vh;
-  }
+.map-primary,
+.map-controls-bar,
+.map-side {
+  display: contents;
+}
 
-  .login {
-    max-width: 480px;
-  }
+.map-workspace .segmented-control {
+  order: 1;
+}
+
+.map-workspace .map-legend {
+  order: 2;
+}
+
+.map-workspace .map-toolbar {
+  order: 3;
+}
+
+.map-workspace .map-viewport {
+  order: 4;
+}
+
+.map-workspace .map-guide-panel {
+  order: 5;
+}
+
+.map-side-title,
+.map-side-symbols {
+  display: none;
+}
+
+.map-ref-header,
+.guide-floor-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.guide-floor-groups {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.guide-floor-group + .guide-floor-group {
+  border-top: 1px solid var(--separator);
+}
+
+.guide-row-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.guide-item-copy,
+.guide-item-title-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.guide-floor-meta {
+  display: none;
+}
+
+.profile-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-col-left,
+.profile-col-right,
+.profile-section {
+  display: contents;
+}
+
+.profile-col-right > * {
+  order: 1;
+}
+
+.profile-col-left > .logout-card {
+  order: 2;
+}
+
+.profile-itinerary-summary {
+  display: none;
+}
+
+.profile-itinerary-list-wrap {
+  display: block;
 }
 
 /* ==========================================================================
@@ -3827,3 +3877,1151 @@ textarea {
 .chat-stream { padding-bottom: 1.5rem; }
 .chat-page { min-height: 0; }
 
+/* ==========================================================================
+   D-066：桌面版面全面重做 (≥1024px)
+   - 只影響寬度 ≥1024px；<1024px 手機與平板維持原貌
+   - 全部引用語意 CSS 變數，自動支援亮／暗色、data-theme、data-accent、data-size、200% 字級
+   ========================================================================== */
+@media (min-width: 1024px) {
+  :root {
+    --desktop-rail-w: 200px;
+    --desktop-main-max: 1040px;
+    --desktop-main-pad: 2rem;
+    --desktop-side-w: 16rem;
+    --desktop-gap: 1.5rem; /* 24px 組間距 */
+    --desktop-intra: 0.5rem; /* 8px 組內距 */
+    --desktop-row-line: color-mix(in srgb, var(--separator) 48%, transparent);
+    --desktop-card-line: color-mix(in srgb, var(--separator) 72%, transparent);
+  }
+
+  /* ---- 9. 字級與間距階層、淡化逐列分隔線與多餘外框 ---- */
+  body {
+    font-size: 1rem;
+  }
+
+  .large-title {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    margin: 0 0 1rem;
+  }
+
+  .page-subtitle {
+    font-size: 0.875rem;
+    margin: -0.5rem 0 1rem;
+  }
+
+  .section-header {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+    margin: var(--desktop-gap) 0 var(--desktop-intra) 0;
+  }
+
+  .large-title + .section-header {
+    margin-top: 0;
+  }
+
+  .grouped-card,
+  .grouped-dl,
+  .floor-card,
+  .form-group,
+  .review-card,
+  .alert-card {
+    border-color: var(--desktop-card-line);
+  }
+
+  .grouped-card + .grouped-card {
+    margin-top: var(--desktop-gap);
+  }
+
+  .grouped-dl > div + div,
+  .grouped-list-item + .grouped-list-item,
+  .itinerary-item + .itinerary-item,
+  .pref-row + .pref-row,
+  .form-row + .form-row,
+  .disclosure-row + .disclosure-row {
+    border-top-color: var(--desktop-row-line);
+  }
+
+  /* 一般群組定義清單：拉近標籤與數值距離，避免兩端遙望 */
+  .grouped-dl > div {
+    justify-content: flex-start;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .grouped-dl dt {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .grouped-dl dd {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  /* ---- 1. 桌面外殼：200px 左側導覽列、選取底色直畫於選取項、主欄 1040px 置中、頂部列對齊 ---- */
+  .patient-viewport {
+    background: var(--bg-grouped);
+  }
+
+  .app {
+    max-width: none;
+    width: 100%;
+    min-height: 100dvh;
+    box-shadow: none;
+    border-radius: 0;
+    display: grid;
+    grid-template-columns: var(--desktop-rail-w) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .app > .topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 0;
+    border-bottom-color: var(--desktop-card-line);
+  }
+
+  .app > .topbar .topbar-row {
+    min-height: 3.5rem;
+    padding-block: 0.375rem;
+    padding-left: 1rem;
+    padding-right: max(
+      var(--desktop-main-pad),
+      calc((100% - var(--desktop-rail-w) - var(--desktop-main-max)) / 2)
+    );
+  }
+
+  .app > .topbar .topbar-leading {
+    flex: 0 1 auto;
+  }
+
+  .app > .topbar .help-banner {
+    margin-top: 0;
+    margin-bottom: 0.625rem;
+    margin-left: max(
+      calc(var(--desktop-rail-w) + var(--desktop-main-pad)),
+      calc(var(--desktop-rail-w) + (100% - var(--desktop-rail-w) - var(--desktop-main-max)) / 2)
+    );
+    margin-right: max(
+      var(--desktop-main-pad),
+      calc((100% - var(--desktop-rail-w) - var(--desktop-main-max)) / 2)
+    );
+  }
+
+  .app > .tabbar {
+    grid-column: 1;
+    grid-row: 2;
+    position: sticky;
+    top: 3.5rem;
+    bottom: auto;
+    height: calc(100dvh - 3.5rem);
+    overflow-y: auto;
+    width: var(--desktop-rail-w);
+    margin: 0;
+    padding: 1rem 0.625rem;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    background: var(--sidebar-bg);
+    border: 0;
+    border-right: 1px solid var(--desktop-card-line);
+    border-radius: 0;
+  }
+
+  /* 停用滑動指示膠囊，選取底色直接畫在選取項上，徹底消除換頁殘影 */
+  .app > .tabbar .tabbar-slider {
+    display: none !important;
+  }
+
+  .app > .tabbar a {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 10px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.625rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: left;
+  }
+
+  .app > .tabbar a:hover {
+    background: var(--bg-fill);
+    color: var(--text-primary);
+  }
+
+  .app > .tabbar a.active,
+  .app > .tabbar a[aria-current='page'] {
+    background: var(--accent-tint);
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .app > .tabbar .tabbar-icon-pill,
+  .app > .tabbar a.active .tabbar-icon-pill {
+    padding: 0;
+    background: transparent;
+    transform: none;
+  }
+
+  .app > main {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    max-width: calc(var(--desktop-main-max) + var(--desktop-main-pad) * 2);
+    margin: 0 auto;
+    padding: 1.5rem var(--desktop-main-pad) 2.25rem;
+  }
+
+  /* ---- 2. AI 對話與規劃結果 (ChatPage / PlanView)：主欄＋16rem 側欄 (gap 24px) ---- */
+  .chat-stream {
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+  }
+
+  .chat-welcome {
+    gap: 1.25rem;
+    padding-top: 0.25rem;
+  }
+
+  .chat-welcome-hero {
+    flex-direction: row;
+    text-align: left;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.125rem 1.375rem;
+    border-radius: 16px;
+    box-shadow: none;
+  }
+
+  .chat-welcome-emblem {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    flex-shrink: 0;
+  }
+
+  .chat-welcome-title {
+    font-size: 1.375rem;
+  }
+
+  .chat-welcome-desc {
+    max-width: none;
+    font-size: 0.9375rem;
+  }
+
+  .prompt-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--desktop-intra);
+  }
+
+  .prompt-card {
+    box-shadow: none;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .plan-card-published:has(> .plan-side) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--desktop-side-w);
+    gap: var(--desktop-gap);
+    align-items: start;
+  }
+
+  .plan-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .plan-card-published > .plan-main > .plan-hero {
+    order: 1;
+    padding: 1.125rem 1.375rem;
+    box-shadow: none;
+  }
+
+  .plan-next-station {
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.22;
+  }
+
+  .plan-card-published > .plan-main > .plan-arrival-slot {
+    order: 2;
+  }
+
+  .plan-arrival-slot .arrival-bar {
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+
+  .plan-card-published > .plan-main > .plan-explanation {
+    order: 3;
+  }
+
+  .plan-explanation .bubble {
+    max-width: 100%;
+  }
+
+  .plan-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--desktop-intra);
+    min-width: 0;
+    position: sticky;
+    top: 4.75rem;
+  }
+
+  .plan-side-title {
+    display: block;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  /* 側欄時間與叫號資訊四列：標籤在上、數值與標示緊貼在下，暫無估計降階淡化 */
+  .timing-dl > div {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.2rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .timing-dl dt {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    gap: 0.35rem;
+  }
+
+  .timing-dl dd {
+    justify-content: flex-start;
+    align-items: baseline;
+    text-align: left;
+    gap: 0.4rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .timing-dl > div[data-empty='true'] {
+    padding-block: 0.55rem;
+  }
+
+  .timing-dl > div[data-empty='true'] dd {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-tertiary);
+  }
+
+  /* 對話訊息與底部輸入膠囊寬度與主欄對齊 */
+  .chat-page .chat-stream > :not(.chat-welcome):not(.plan-card-published) {
+    max-width: calc(100% - var(--desktop-side-w) - var(--desktop-gap));
+    width: 100%;
+  }
+
+  .chat-composer {
+    bottom: 0;
+    margin-inline: 0;
+    padding: 1rem 0 0.5rem;
+  }
+
+  .chat-composer .composer-pill,
+  .chat-composer .composer-hint {
+    max-width: calc(100% - var(--desktop-side-w) - var(--desktop-gap));
+    width: 100%;
+  }
+
+  /* ---- 3. 今日行程 (ItineraryPage)：主欄時間軸（目前站放大、其他站降級）＋側欄時間與叫號 ---- */
+  .itinerary-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--desktop-side-w);
+    gap: var(--desktop-gap);
+    align-items: start;
+  }
+
+  .itinerary-main,
+  .itinerary-side {
+    min-width: 0;
+  }
+
+  .itinerary-main > .section-header,
+  .itinerary-side > .section-header {
+    margin-top: 0;
+    margin-bottom: var(--desktop-intra);
+  }
+
+  .itinerary-side {
+    position: sticky;
+    top: 4.75rem;
+  }
+
+  .itinerary-timeline {
+    padding: 0.625rem 1rem;
+  }
+
+  /* 狀態標籤貼近站名，視線不必橫越整列 */
+  .itinerary-head {
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+
+  /* 其他站降一級 */
+  .itinerary-item:not(.itinerary-item-current) {
+    padding: 0.5rem 0.25rem;
+    gap: 0.7rem;
+  }
+
+  .itinerary-item:not(.itinerary-item-current) .timeline-marker {
+    width: 22px;
+    height: 22px;
+    margin-top: 0.15rem;
+  }
+
+  .itinerary-item:not(.itinerary-item-current) .itinerary-name {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .itinerary-item-done .itinerary-name {
+    color: var(--text-tertiary);
+  }
+
+  .itinerary-item:not(.itinerary-item-current) .itinerary-station {
+    font-size: 0.8125rem;
+    color: var(--text-tertiary);
+  }
+
+  /* 目前站放大 (≥1.5rem) */
+  .itinerary-item-current {
+    padding: 0.875rem 0.875rem;
+    margin-block: 0.25rem;
+    border-radius: 12px;
+    background: var(--accent-tint);
+    border-top-color: transparent !important;
+  }
+
+  .itinerary-item-current + .itinerary-item {
+    border-top-color: transparent;
+  }
+
+  .itinerary-item-current .timeline-marker {
+    width: 28px;
+    height: 28px;
+    margin-top: 0.2rem;
+  }
+
+  .itinerary-item-current .itinerary-name {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-primary);
+  }
+
+  .itinerary-item-current .itinerary-station {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  /* ---- 4. 醫院地圖 (MapPage)：單列可換行工具列＋平面圖於 1440×900 首屏完整可見 ---- */
+  .app > main:has(.map-page) {
+    padding-top: 1rem;
+  }
+
+  .map-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+    margin-bottom: var(--desktop-intra);
+  }
+
+  .map-page-head .large-title {
+    font-size: 1.5rem;
+    margin: 0;
+  }
+
+  .map-page-head .page-subtitle {
+    margin: 0;
+    font-size: 0.8125rem;
+  }
+
+  /* 樓層切換、縮放、聚焦路線、逐步導覽併成一列可換行工具列 */
+  .map-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem 0.625rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 14px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--desktop-card-line);
+    order: 1;
+  }
+
+  .map-controls-bar .segmented-control {
+    margin: 0;
+    flex: 0 0 auto;
+    min-width: 8.5rem;
+  }
+
+  .map-controls-bar .segment-btn {
+    min-height: 44px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.875rem;
+  }
+
+  .map-controls-bar .map-toolbar {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 0.4rem;
+  }
+
+  .map-controls-bar .map-ctrl-btn {
+    min-height: 44px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.8125rem;
+  }
+
+  .map-controls-bar .map-action-btn {
+    min-height: 44px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 1024px–1199px 空間較窄時：工具列下細列圖例，逐步導覽置於圖下 */
+  .map-workspace {
+    gap: var(--desktop-intra);
+    margin-bottom: var(--desktop-gap);
+  }
+
+  .map-workspace .map-legend {
+    margin-bottom: 0;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.8125rem;
+  }
+
+  .map-viewport {
+    min-height: 0;
+    margin-bottom: 0;
+    padding: 0.35rem 0.5rem 0.45rem;
+    box-shadow: none;
+  }
+
+  .map-viewport .floor-plan-card {
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    margin: 0;
+  }
+
+  .map-viewport .floor-plan-caption {
+    padding: 0.25rem 0.4rem 0.35rem;
+    font-size: 0.9375rem;
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .map-viewport .floor-plan {
+    padding: 0;
+    width: 100%;
+    height: auto;
+    max-height: clamp(280px, calc(100dvh - 255px), 635px);
+    margin: 0 auto;
+  }
+
+  .map-viewport .floor-plan-legend {
+    padding: 0.25rem 0.4rem 0;
+    font-size: 0.75rem;
+  }
+
+  .map-workspace .map-guide-panel {
+    position: static;
+    bottom: auto;
+    margin-bottom: 0;
+    box-shadow: none;
+  }
+
+  .map-ref-header {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    margin: 0 0 var(--desktop-intra) 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .map-floors-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: var(--desktop-gap);
+    align-items: start;
+  }
+
+  .map-floors-grid .floor-card {
+    margin-bottom: 0;
+  }
+
+  .floor-card-header {
+    padding: 0.7rem 1rem;
+    background: transparent;
+  }
+
+  .floor-card-title {
+    font-size: 1rem;
+  }
+
+  /* ---- 5. 就醫導覽資料 (GuidePage)：依樓層分組、兩欄卡片網格、去重複圖示、小字樓層 ---- */
+  .guide-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--desktop-gap);
+  }
+
+  .guide-page > .large-title {
+    margin-bottom: 0;
+  }
+
+  .guide-section > .section-header {
+    margin: 0 0 var(--desktop-intra) 0;
+  }
+
+  .guide-floor-groups,
+  .guide-flat-group {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .guide-floor-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .guide-floor-group + .guide-floor-group {
+    border-top: 0;
+  }
+
+  .guide-floor-heading {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    margin: 0 0 var(--desktop-intra) 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .guide-floor-count {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-tertiary);
+  }
+
+  .guide-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--desktop-intra);
+    align-items: start;
+  }
+
+  .guide-dual-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--desktop-gap);
+    align-items: start;
+  }
+
+  .guide-card-grid.guide-card-grid-single {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-card-grid > .disclosure-row {
+    background: var(--bg-elevated);
+    border: 1px solid var(--desktop-card-line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+
+  .guide-card-grid > .disclosure-row + .disclosure-row {
+    border-top: 1px solid var(--desktop-card-line);
+  }
+
+  .guide-row-icon {
+    display: none;
+  }
+
+  .guide-item-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+  }
+
+  .guide-item-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.35;
+  }
+
+  .guide-floor-meta {
+    display: inline-block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    line-height: 1.3;
+  }
+
+  .guide-card-grid .disclosure-panel {
+    padding: 0.625rem 1rem 0.8rem;
+    border-top: 1px solid var(--desktop-row-line);
+  }
+
+  /* ---- 6. 使用者資訊 (ProfilePage)：左欄身分／設定／行程摘要＋登出，右欄偏好設定 ---- */
+  .profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: var(--desktop-gap);
+    align-items: start;
+  }
+
+  .profile-col-left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--desktop-gap);
+    min-width: 0;
+  }
+
+  .profile-col-right {
+    display: block;
+    min-width: 0;
+  }
+
+  .profile-col-right > *,
+  .profile-col-left > .logout-card {
+    order: 0;
+  }
+
+  .profile-section {
+    display: block;
+  }
+
+  .profile-section > .section-header,
+  .profile-col-right > .section-header {
+    margin: 0 0 var(--desktop-intra) 0;
+  }
+
+  .profile-itinerary-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .profile-itinerary-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .profile-itinerary-current {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .profile-itinerary-count {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .profile-itinerary-toggle {
+    min-height: 44px;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.875rem;
+  }
+
+  .profile-toggle-chevron {
+    transition: transform 0.18s ease;
+  }
+
+  .profile-toggle-chevron-open {
+    transform: rotate(180deg);
+  }
+
+  .profile-itinerary-list-wrap[data-open='false'] {
+    display: none;
+  }
+
+  .profile-itinerary-list-wrap[data-open='true'] {
+    display: block;
+    border-top: 1px solid var(--desktop-row-line);
+  }
+
+  .profile-col-left > .logout-card {
+    margin-top: 0;
+    align-self: flex-start;
+  }
+
+  .profile-col-left > .logout-card .logout-card-btn {
+    width: auto;
+    min-width: 8.5rem;
+    min-height: 44px;
+    padding: 0.5rem 1.25rem;
+  }
+
+  /* ---- 7. 後台 (AdminApp 與各 Tab)：表單 ≤40rem、6rem 標籤欄、10rem 狀態欄、按鈕對齊輸入欄 ---- */
+  .admin {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .admin-main {
+    max-width: 64rem;
+    padding: 2rem 2.5rem;
+  }
+
+  .admin-main .form-group {
+    max-width: 40rem;
+  }
+
+  .admin-main .form-group + .inline-msg,
+  .admin-main .start-selector {
+    max-width: 40rem;
+  }
+
+  .admin-main .form-row {
+    display: grid;
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.35rem;
+    padding: 0.75rem 1.25rem;
+  }
+
+  .admin-main .form-row.form-row-top {
+    align-items: start;
+  }
+
+  .admin-main .form-row > label {
+    margin-bottom: 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+
+  .admin-main .form-row.form-row-top > label {
+    padding-top: 0.5rem;
+  }
+
+  .admin-main input,
+  .admin-main select,
+  .admin-main textarea {
+    min-height: 36px;
+    padding: 0.45rem 0.75rem;
+  }
+
+  .admin-main textarea {
+    min-height: 5rem;
+  }
+
+  .admin-main .form-control-status {
+    max-width: 10rem;
+  }
+
+  .admin-main .form-control-short {
+    max-width: 11rem;
+  }
+
+  .admin-main .form-control-medium {
+    max-width: 17rem;
+  }
+
+  .admin-main .field-inline-bar .form-control-medium {
+    flex: 0 1 13rem;
+  }
+
+  /* 送審／送簽／代填按鈕對齊輸入欄左緣，移除獨占整條底板 */
+  .admin-main .admin-actions {
+    background: transparent;
+    border-top: 0;
+    padding: 0.375rem 1.25rem 1.125rem calc(1.25rem + 6.25rem + 1rem);
+  }
+
+  /* 後台列表與卡片保留滿寬並加合理內距 */
+  .card-list {
+    gap: 1rem;
+  }
+
+  .review-card-head,
+  .version-summary {
+    padding: 0.95rem 1.375rem;
+    background: transparent;
+  }
+
+  .review-card-body {
+    padding: 1.125rem 1.375rem;
+  }
+
+  .review-reason-field {
+    max-width: 28rem;
+  }
+
+  .alert-card {
+    padding: 1rem 1.375rem;
+  }
+
+  .history-steps {
+    padding: 0.75rem 1.375rem 1.1rem;
+  }
+
+  /* ---- 8. 登入頁 (病人端 & 後台)：緊湊品牌鎖定、視覺收合重複「登入」小標、降低光暈與陰影 ---- */
+  .login-keynote .aurora-orb {
+    opacity: 0.26;
+    filter: blur(92px);
+  }
+
+  .login.login-glass {
+    max-width: 25.5rem;
+    padding: 1.625rem 1.75rem 1.375rem;
+    border-radius: 20px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--desktop-card-line);
+    box-shadow: var(--shadow-shell);
+  }
+
+  .login-hero {
+    align-items: stretch;
+    text-align: left;
+    margin-bottom: 1.125rem;
+  }
+
+  .login-brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .login-brand-lockup .app-icon-tile {
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+
+  .login-brand-lockup .app-icon-logo .brand-logo {
+    width: 52px;
+    height: 52px;
+    filter: none;
+    animation: none;
+  }
+
+  .login-brand-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .login-brand-title {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+
+  .login-tagline {
+    margin-top: 0;
+    font-size: 0.8125rem;
+  }
+
+  /* 保留 h2 可存取性給螢幕閱讀器，桌面視覺上收合重複的「登入／後台登入」小標 */
+  .login-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .login-desc {
+    margin-top: 0.625rem;
+    font-size: 0.875rem;
+    max-width: none;
+  }
+
+  .login-form .uv-field-stack {
+    gap: 0.625rem;
+  }
+
+  .login-form .uv-input {
+    min-height: 52px;
+    padding: 1.3rem 0.9rem 0.45rem;
+  }
+
+  .login-submit {
+    margin-top: 0.875rem;
+    min-height: 46px;
+    font-size: 1rem;
+  }
+
+  .login-footer-link {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+  }
+}
+
+/* 寬度 ≥1200px（含 1440×900）：地圖改為主欄＋側欄（側欄放起點／目的地、圖例與逐步導覽） */
+@media (min-width: 1200px) {
+  .map-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 15.5rem;
+    gap: var(--desktop-gap);
+    align-items: start;
+  }
+
+  .map-primary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--desktop-intra);
+    min-width: 0;
+  }
+
+  .map-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    position: sticky;
+    top: 4.5rem;
+  }
+
+  .map-side .map-legend {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .map-side-title {
+    display: block;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .map-side .legend-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .map-side .legend-value {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    padding-left: 0.1rem;
+  }
+
+  .map-side-symbols {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--desktop-row-line);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  /* 側欄已完整顯示符號說明，隱藏圖下重複行以讓平面圖更完整進入 1440×900 首屏 */
+  .map-viewport .floor-plan-legend {
+    display: none;
+  }
+
+  .map-viewport .floor-plan {
+    max-height: clamp(280px, calc(100dvh - 230px), 660px);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --desktop-row-line: var(--control-line);
+    --desktop-card-line: var(--control-line);
+  }
+
+  .guide-card-grid > .disclosure-row,
+  .map-controls-bar {
+    border: 2px solid var(--control-line) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-icon-logo .brand-logo {
+    animation: none !important;
+  }
+
+  .pref-btn,
+  .portal-switch-link,
+  .profile-toggle-chevron {
+    transition: none !important;
+  }
+
+  .pref-btn:hover,
+  .portal-switch-link:hover {
+    transform: none !important;
+  }
+}
+
+
+
+/* D-066 驗收補丁：後台數字欄位提示文字不被截斷 */
+@media (min-width: 1024px) {
+  .admin-main input[type='number'] {
+    min-width: 16rem;
+  }
+}

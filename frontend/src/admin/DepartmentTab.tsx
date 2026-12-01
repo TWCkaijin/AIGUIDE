@@ -58,6 +58,7 @@ export function DepartmentTab() {
           ) : (
             <input
               id="dept"
+              className="form-control-medium"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
               placeholder="輸入部門名稱"
@@ -77,7 +78,12 @@ export function DepartmentTab() {
         </div>
         <div className="form-row">
           <label htmlFor="edge-status">狀態</label>
-          <select id="edge-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select
+            id="edge-status"
+            className="form-control-status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
             <option value="open">開放</option>
             <option value="closed">暫停開放</option>
           </select>

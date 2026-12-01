@@ -75,6 +75,7 @@ export function SettingsTab() {
           <div className="field-inline-bar">
             <select
               id="checker-mode"
+              className="form-control-medium"
               value={mode}
               onChange={(e) => {
                 setMode(e.target.value)
@@ -101,6 +102,7 @@ export function SettingsTab() {
           <label htmlFor="retry-limit">重試上限</label>
           <input
             id="retry-limit"
+            className="form-control-short"
             type="number"
             min={0}
             max={3}
@@ -112,7 +114,7 @@ export function SettingsTab() {
 
         <div className="form-row field">
           <label htmlFor="model-id">模型代號</label>
-          <select id="model-id" value={model} onChange={(e) => setModel(e.target.value)}>
+          <select id="model-id" className="form-control-medium" value={model} onChange={(e) => setModel(e.target.value)}>
             <option value="">不修改</option>
             {MODELS.map(([id, label]) => (
               <option key={id} value={id}>
@@ -124,7 +126,7 @@ export function SettingsTab() {
 
         <div className="form-row field">
           <label htmlFor="effort">思考等級</label>
-          <select id="effort" value={effort} onChange={(e) => setEffort(e.target.value)}>
+          <select id="effort" className="form-control-status" value={effort} onChange={(e) => setEffort(e.target.value)}>
             <option value="">不修改</option>
             <option value="auto">自動（不指定）</option>
             <option value="low">低</option>
@@ -135,17 +137,41 @@ export function SettingsTab() {
 
         <div className="form-row field">
           <label htmlFor="call-timeout">單次呼叫逾時（秒）</label>
-          <input id="call-timeout" type="number" min={1} value={timeout} onChange={(e) => setTimeoutSec(e.target.value)} placeholder="正整數（留空不修改）" />
+          <input
+            id="call-timeout"
+            className="form-control-short"
+            type="number"
+            min={1}
+            value={timeout}
+            onChange={(e) => setTimeoutSec(e.target.value)}
+            placeholder="正整數（留空不修改）"
+          />
         </div>
 
         <div className="form-row field">
           <label htmlFor="max-tokens">輸出長度上限（tokens）</label>
-          <input id="max-tokens" type="number" min={1} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} placeholder="正整數（留空不修改）" />
+          <input
+            id="max-tokens"
+            className="form-control-short"
+            type="number"
+            min={1}
+            value={maxTokens}
+            onChange={(e) => setMaxTokens(e.target.value)}
+            placeholder="正整數（留空不修改）"
+          />
         </div>
 
         <div className="form-row field">
           <label htmlFor="wait-cap">總等待上限（秒）</label>
-          <input id="wait-cap" type="number" min={1} value={waitCap} onChange={(e) => setWaitCap(e.target.value)} placeholder="正整數（留空不修改）" />
+          <input
+            id="wait-cap"
+            className="form-control-short"
+            type="number"
+            min={1}
+            value={waitCap}
+            onChange={(e) => setWaitCap(e.target.value)}
+            placeholder="正整數（留空不修改）"
+          />
         </div>
 
         <div className="admin-actions">

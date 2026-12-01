@@ -133,8 +133,10 @@ export function ChatPage() {
     submitText()
   }
 
+  const isPublished = plan?.status === 'published' && Boolean(plan.next_station)
+
   return (
-    <div className="chat-page">
+    <div className="chat-page" data-has-plan={isPublished ? 'true' : 'false'}>
       <h1 className="large-title">AI 對話</h1>
 
       <div className="chat-stream">
@@ -194,7 +196,21 @@ export function ChatPage() {
           <StartSelector label="目前所在站點" message={plan.message} onConfirm={(node) => submitText(node)} />
         )}
 
-        {plan && plan.status !== 'all_done' && <PlanView plan={plan} />}
+        {plan && plan.status !== 'all_done' && (
+          <PlanView
+            plan={plan}
+            arrivalAction={
+              plan.status === 'published' ? (
+                <div className="arrival-bar stagger-card">
+                  <button type="button" className="btn-filled btn-shimmer arrival-btn" disabled={busy} onClick={submitComplete}>
+                    <Icon name="mapPin" size={16} />
+                    <span>我已抵達，完成這一站</span>
+                  </button>
+                </div>
+              ) : undefined
+            }
+          />
+        )}
 
         {plan?.status === 'all_done' && (
           <InlineMessage tone="success">{plan.message ?? '今日行程已全部完成'}</InlineMessage>
@@ -208,15 +224,6 @@ export function ChatPage() {
         )}
 
         {messages.filter((m) => m.afterPlan).map(renderBubble)}
-
-        {plan?.status === 'published' && (
-          <div className="arrival-bar stagger-card">
-            <button type="button" className="btn-filled btn-shimmer arrival-btn" disabled={busy} onClick={submitComplete}>
-              <Icon name="mapPin" size={16} />
-              <span>我已抵達，完成這一站</span>
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="chat-composer">

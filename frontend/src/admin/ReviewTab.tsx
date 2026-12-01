@@ -74,7 +74,7 @@ function Row({ req, index, onDone }: { req: ChangeRequest; index: number; onDone
         </details>
         {own && <InlineMessage tone="status">這是您自己送出的申請，需由另一位人員處理。</InlineMessage>}
 
-        <div className="field">
+        <div className="field review-reason-field">
           <label htmlFor={`reason-${req.id}`}>駁回理由</label>
           <input
             id={`reason-${req.id}`}

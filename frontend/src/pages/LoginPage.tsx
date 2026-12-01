@@ -41,11 +41,15 @@ export function LoginPage() {
 
       <main className="login login-glass page-enter">
         <div className="login-hero">
-          <div className="app-icon-tile app-icon-keynote app-icon-logo" aria-hidden="true">
-            <ClientLogo size={76} />
+          <div className="login-brand-lockup">
+            <div className="app-icon-tile app-icon-keynote app-icon-logo" aria-hidden="true">
+              <ClientLogo size={76} />
+            </div>
+            <div className="login-brand-copy">
+              <h1 className="login-brand-title">醫院通</h1>
+              <p className="login-tagline">就醫動線・智慧導引</p>
+            </div>
           </div>
-          <h1 className="login-brand-title">醫院通</h1>
-          <p className="login-tagline">就醫動線・智慧導引</p>
           <h2 className="login-heading">登入</h2>
           <p className="login-desc">這是原型：請輸入模擬身分與簡訊驗證碼(測試碼)。</p>
         </div>

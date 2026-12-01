@@ -81,7 +81,8 @@ export function MapPage() {
               maxZoom,
               clampZoom(Math.max(1.25, Math.min(vbW / Math.max(bw + 140, 160), vbH / Math.max(bh + 140, 160)))),
             )
-      const stageW = (viewportRef.current?.clientWidth || 360) - 16
+      const svgEl = viewportRef.current?.querySelector('svg.floor-plan')
+      const stageW = svgEl?.clientWidth || (viewportRef.current?.clientWidth || 360) - 16
       const k = stageW / vbW // 每個畫布單位在畫面上的像素
       setZoom(targetZoom)
       setPan({
@@ -278,230 +279,250 @@ export function MapPage() {
 
   return (
     <div className="map-page">
-      <h1 className="large-title">醫院地圖</h1>
-      <p className="page-subtitle">
-        {d.hospital_name}(簡單樓層圖，資料版本 {d.data_version})
-      </p>
-
-      {/* UIverse 風格滑動樓層分段控制 */}
-      <div
-        className="segmented-control uv-segmented"
-        role="group"
-        aria-label="樓層切換"
-        style={{ '--seg-count': floorOptions.length, '--seg-idx': activeFloorIdx } as CSSProperties}
-      >
-        <span className="segment-slider" aria-hidden="true" />
-        {floorOptions.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            className="segment-btn"
-            aria-pressed={selectedFloor === opt.id}
-            onClick={() => setSelectedFloor(opt.id)}
-          >
-            {opt.name}
-          </button>
-        ))}
+      <div className="map-page-head">
+        <h1 className="large-title">醫院地圖</h1>
+        <p className="page-subtitle">
+          {d.hospital_name}(簡單樓層圖，資料版本 {d.data_version})
+        </p>
       </div>
 
-      {/* 地圖圖例 */}
-      <div className="grouped-card map-legend" role="group" aria-label="地圖圖例">
-        <span className="legend-item">
-          <span className="pill pill-accent">
-            <Icon name="mapPin" size={12} />
-            <span>目前位置</span>
-          </span>
-          <span>{currentNodeId ? name(currentNodeId) : '尚未設定'}</span>
-        </span>
-        <span className="legend-item">
-          <span className="pill pill-success">
-            <Icon name="navigation" size={12} />
-            <span>目的地</span>
-          </span>
-          <span>{destNodeId ? name(destNodeId) : '尚未規劃'}</span>
-        </span>
-      </div>
+      <div className="map-workspace">
+        <div className="map-primary">
+          <div className="map-controls-bar">
+            {/* UIverse 風格滑動樓層分段控制 */}
+            <div
+              className="segmented-control uv-segmented"
+              role="group"
+              aria-label="樓層切換"
+              style={{ '--seg-count': floorOptions.length, '--seg-idx': activeFloorIdx } as CSSProperties}
+            >
+              <span className="segment-slider" aria-hidden="true" />
+              {floorOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className="segment-btn"
+                  aria-pressed={selectedFloor === opt.id}
+                  onClick={() => setSelectedFloor(opt.id)}
+                >
+                  {opt.name}
+                </button>
+              ))}
+            </div>
 
-      {/* 地圖 v3 互動控制列 */}
-      <div className="map-toolbar" role="group" aria-label="地圖控制">
-        <div className="map-toolbar-cluster">
-          <button type="button" className="map-ctrl-btn" onClick={zoomIn} aria-label="放大" title="放大 (+)">
-            <Icon name="zoomIn" size={18} />
-            <span className="map-ctrl-label">放大</span>
-          </button>
-          <button type="button" className="map-ctrl-btn" onClick={zoomOut} aria-label="縮小" title="縮小 (-)">
-            <Icon name="zoomOut" size={18} />
-            <span className="map-ctrl-label">縮小</span>
-          </button>
-          <button type="button" className="map-ctrl-btn" onClick={resetView} aria-label="重設視野" title="重設視野 (0)">
-            <Icon name="reset" size={18} />
-            <span className="map-ctrl-label">重設視野</span>
-          </button>
-          <span className="map-zoom-badge" aria-hidden="true">
-            {Math.round(zoom * 100)}%
-          </span>
-        </div>
-
-        <div className="map-toolbar-actions">
-          <button
-            type="button"
-            className="map-action-btn btn-tinted"
-            disabled={!hasRoute}
-            onClick={handleFocusRoute}
-          >
-            <Icon name="focus" size={17} />
-            <span>聚焦路線</span>
-          </button>
-          <button
-            type="button"
-            className={`map-action-btn ${guideOpen ? 'btn-filled' : 'btn-tinted'}`}
-            disabled={guideSteps.length === 0}
-            aria-pressed={guideOpen}
-            onClick={handleToggleGuide}
-          >
-            <Icon name="compass" size={17} />
-            <span>逐步導覽</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 互動地圖視野容器(TC-UI-44～47) */}
-      <div
-        ref={viewportRef}
-        className={`map-viewport${dragging ? ' map-viewport-dragging' : ''}`}
-        data-testid="map-viewport"
-        data-zoom={String(zoom)}
-        role="region"
-        aria-label="地圖視野"
-        tabIndex={0}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
-        onPointerCancel={handlePointerEnd}
-        onKeyDown={handleKeyDown}
-      >
-        <div
-          className="map-stage"
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-          }}
-        >
-          {visibleFloors.map((f) => (
-            <figure key={f.id} className="floor-card floor-plan-card">
-              <figcaption className="floor-plan-caption">
-                <span>{f.name}平面圖</span>
-                <span className="pill pill-neutral">示意圖，非實際比例</span>
-              </figcaption>
-              <FloorPlan
-                data={d}
-                floorId={f.id}
-                currentNodeId={currentNodeId}
-                destNodeId={destNodeId}
-                routeNodeIds={routeNodeIds}
-                activeStep={activeStep}
-              />
-              <p className="floor-plan-legend" aria-hidden="true">
-                ● 路口　■ 站點　◆ 地標　▲ 電梯／樓梯　虛線＝無法使用輪椅或暫停開放
-              </p>
-            </figure>
-          ))}
-        </div>
-      </div>
-
-      {/* 逐步導覽面板(TC-UI-46) */}
-      {guideOpen && activeStep && (
-        <section role="region" aria-label="逐步導覽" className="map-guide-panel">
-          <div className="map-guide-top">
-            <div className="map-guide-badge-row">
-              <span className="pill pill-accent">
-                <Icon name="compass" size={12} />
-                <span>
-                  第 {safeGuideIndex + 1} 步／共 {guideSteps.length} 步
+            {/* 地圖 v3 互動控制列 */}
+            <div className="map-toolbar" role="group" aria-label="地圖控制">
+              <div className="map-toolbar-cluster">
+                <button type="button" className="map-ctrl-btn" onClick={zoomIn} aria-label="放大" title="放大 (+)">
+                  <Icon name="zoomIn" size={18} />
+                  <span className="map-ctrl-label">放大</span>
+                </button>
+                <button type="button" className="map-ctrl-btn" onClick={zoomOut} aria-label="縮小" title="縮小 (-)">
+                  <Icon name="zoomOut" size={18} />
+                  <span className="map-ctrl-label">縮小</span>
+                </button>
+                <button type="button" className="map-ctrl-btn" onClick={resetView} aria-label="重設視野" title="重設視野 (0)">
+                  <Icon name="reset" size={18} />
+                  <span className="map-ctrl-label">重設視野</span>
+                </button>
+                <span className="map-zoom-badge" aria-hidden="true">
+                  {Math.round(zoom * 100)}%
                 </span>
-              </span>
-              <div className="map-guide-progress" aria-hidden="true">
-                <span
-                  className="map-guide-progress-fill"
-                  style={{ width: `${((safeGuideIndex + 1) / guideSteps.length) * 100}%` }}
-                />
+              </div>
+
+              <div className="map-toolbar-actions">
+                <button
+                  type="button"
+                  className="map-action-btn btn-tinted"
+                  disabled={!hasRoute}
+                  onClick={handleFocusRoute}
+                >
+                  <Icon name="focus" size={17} />
+                  <span>聚焦路線</span>
+                </button>
+                <button
+                  type="button"
+                  className={`map-action-btn ${guideOpen ? 'btn-filled' : 'btn-tinted'}`}
+                  disabled={guideSteps.length === 0}
+                  aria-pressed={guideOpen}
+                  onClick={handleToggleGuide}
+                >
+                  <Icon name="compass" size={17} />
+                  <span>逐步導覽</span>
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              className="btn-icon-close map-guide-close"
-              aria-label="結束導覽"
-              onClick={() => setGuideOpen(false)}
-            >
-              <Icon name="close" size={16} />
-            </button>
           </div>
-          <p className="map-guide-text">{activeStep.text}</p>
-          <div className="map-guide-nav">
-            <button
-              type="button"
-              className="btn-tinted"
-              disabled={safeGuideIndex === 0}
-              onClick={() => focusGuideStep(safeGuideIndex - 1)}
+
+          {/* 互動地圖視野容器(TC-UI-44～47) */}
+          <div
+            ref={viewportRef}
+            className={`map-viewport${dragging ? ' map-viewport-dragging' : ''}`}
+            data-testid="map-viewport"
+            data-zoom={String(zoom)}
+            role="region"
+            aria-label="地圖視野"
+            tabIndex={0}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            onKeyDown={handleKeyDown}
+          >
+            <div
+              className="map-stage"
+              style={{
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+              }}
             >
-              <Icon name="chevronLeft" size={16} />
-              <span>上一步</span>
-            </button>
-            <button
-              type="button"
-              className="btn-filled"
-              disabled={safeGuideIndex >= guideSteps.length - 1}
-              onClick={() => focusGuideStep(safeGuideIndex + 1)}
-            >
-              <span>下一步</span>
-              <Icon name="chevronRight" size={16} />
-            </button>
+              {visibleFloors.map((f) => (
+                <figure key={f.id} className="floor-card floor-plan-card">
+                  <figcaption className="floor-plan-caption">
+                    <span>{f.name}平面圖</span>
+                    <span className="pill pill-neutral">示意圖，非實際比例</span>
+                  </figcaption>
+                  <FloorPlan
+                    data={d}
+                    floorId={f.id}
+                    currentNodeId={currentNodeId}
+                    destNodeId={destNodeId}
+                    routeNodeIds={routeNodeIds}
+                    activeStep={activeStep}
+                  />
+                  <p className="floor-plan-legend" aria-hidden="true">
+                    ● 路口　■ 站點　◆ 地標　▲ 電梯／樓梯　虛線＝無法使用輪椅或暫停開放
+                  </p>
+                </figure>
+              ))}
+            </div>
           </div>
-        </section>
-      )}
+        </div>
+
+        <div className="map-side">
+          {/* 地圖圖例 */}
+          <div className="grouped-card map-legend" role="group" aria-label="地圖圖例">
+            <p className="map-side-title" aria-hidden="true">
+              位置與圖例
+            </p>
+            <span className="legend-item">
+              <span className="pill pill-accent">
+                <Icon name="mapPin" size={12} />
+                <span>目前位置</span>
+              </span>
+              <span className="legend-value">{currentNodeId ? name(currentNodeId) : '尚未設定'}</span>
+            </span>
+            <span className="legend-item">
+              <span className="pill pill-success">
+                <Icon name="navigation" size={12} />
+                <span>目的地</span>
+              </span>
+              <span className="legend-value">{destNodeId ? name(destNodeId) : '尚未規劃'}</span>
+            </span>
+            <div className="map-side-symbols" aria-hidden="true">
+              <span>● 路口　■ 站點　◆ 地標　▲ 電梯／樓梯</span>
+              <span>虛線＝無法使用輪椅或暫停開放</span>
+            </div>
+          </div>
+
+          {/* 逐步導覽面板(TC-UI-46) */}
+          {guideOpen && activeStep && (
+            <section role="region" aria-label="逐步導覽" className="map-guide-panel">
+              <div className="map-guide-top">
+                <div className="map-guide-badge-row">
+                  <span className="pill pill-accent">
+                    <Icon name="compass" size={12} />
+                    <span>
+                      第 {safeGuideIndex + 1} 步／共 {guideSteps.length} 步
+                    </span>
+                  </span>
+                  <div className="map-guide-progress" aria-hidden="true">
+                    <span
+                      className="map-guide-progress-fill"
+                      style={{ width: `${((safeGuideIndex + 1) / guideSteps.length) * 100}%` }}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-icon-close map-guide-close"
+                  aria-label="結束導覽"
+                  onClick={() => setGuideOpen(false)}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+              <p className="map-guide-text">{activeStep.text}</p>
+              <div className="map-guide-nav">
+                <button
+                  type="button"
+                  className="btn-tinted"
+                  disabled={safeGuideIndex === 0}
+                  onClick={() => focusGuideStep(safeGuideIndex - 1)}
+                >
+                  <Icon name="chevronLeft" size={16} />
+                  <span>上一步</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-filled"
+                  disabled={safeGuideIndex >= guideSteps.length - 1}
+                  onClick={() => focusGuideStep(safeGuideIndex + 1)}
+                >
+                  <span>下一步</span>
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
 
       {/* 無障礙文字替代清單(TC-UI-16、TC-UI-35 保留) */}
-      {d.floors.map((f) => {
-        const floorNodes = d.nodes.filter((n) => n.floor === f.id)
-        return (
-          <section key={f.id} aria-label={f.name} className="floor-card stagger-card">
-            <div className="floor-card-header">
-              <h2 className="floor-card-title">
-                <Icon name="layers" size={18} />
-                <span>{f.name}</span>
-              </h2>
-              <span className="pill pill-neutral">{floorNodes.length} 個地點</span>
-            </div>
-            <ul className="grouped-list">
-              {floorNodes.map((n) => {
-                const isHere = n.id === currentNodeId
-                const isDest = n.id === destNodeId
-                return (
-                  <li key={n.id} className="grouped-list-item">
-                    <span className="node-name-group">
-                      <Icon name={n.kind === 'station' ? 'building' : 'mapPin'} size={16} />
-                      <span>{n.name}</span>
-                    </span>
-                    <span className="edge-badges">
-                      {isHere && (
-                        <span className="pill pill-accent">
-                          <Icon name="mapPin" size={12} />
-                          <span>目前位置</span>
-                        </span>
-                      )}
-                      {isDest && (
-                        <span className="pill pill-success">
-                          <Icon name="navigation" size={12} />
-                          <span>目的地</span>
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )
-      })}
+      <h2 className="section-header map-ref-header">樓層地點清單</h2>
+      <div className="map-floors-grid">
+        {d.floors.map((f) => {
+          const floorNodes = d.nodes.filter((n) => n.floor === f.id)
+          return (
+            <section key={f.id} aria-label={f.name} className="floor-card stagger-card">
+              <div className="floor-card-header">
+                <h3 className="floor-card-title">
+                  <Icon name="layers" size={18} />
+                  <span>{f.name}</span>
+                </h3>
+                <span className="pill pill-neutral">{floorNodes.length} 個地點</span>
+              </div>
+              <ul className="grouped-list">
+                {floorNodes.map((n) => {
+                  const isHere = n.id === currentNodeId
+                  const isDest = n.id === destNodeId
+                  return (
+                    <li key={n.id} className="grouped-list-item">
+                      <span className="node-name-group">
+                        <Icon name={n.kind === 'station' ? 'building' : 'mapPin'} size={16} />
+                        <span>{n.name}</span>
+                      </span>
+                      <span className="edge-badges">
+                        {isHere && (
+                          <span className="pill pill-accent">
+                            <Icon name="mapPin" size={12} />
+                            <span>目前位置</span>
+                          </span>
+                        )}
+                        {isDest && (
+                          <span className="pill pill-success">
+                            <Icon name="navigation" size={12} />
+                            <span>目的地</span>
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )
+        })}
+      </div>
 
       <h2 className="section-header">路段</h2>
       <div className="grouped-card stagger-card">

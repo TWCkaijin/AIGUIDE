@@ -39,6 +39,7 @@ export function ProxyInputTab() {
           <label htmlFor="proxy-id">模擬身分</label>
           <input
             id="proxy-id"
+            className="form-control-medium"
             value={mockId}
             onChange={(e) => {
               setMockId(e.target.value)
@@ -48,7 +49,7 @@ export function ProxyInputTab() {
             autoComplete="off"
           />
         </div>
-        <div className="form-row">
+        <div className="form-row form-row-top">
           <label htmlFor="proxy-text">今日事務</label>
           <textarea
             id="proxy-text"

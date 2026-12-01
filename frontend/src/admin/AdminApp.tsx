@@ -59,12 +59,16 @@ function AdminLogin() {
 
       <main className="login login-glass page-enter">
         <div className="login-hero">
-          <div className="app-icon-tile app-icon-keynote app-icon-logo" aria-hidden="true">
-            <AdminLogo size={76} />
+          <div className="login-brand-lockup">
+            <div className="app-icon-tile app-icon-keynote app-icon-logo" aria-hidden="true">
+              <AdminLogo size={76} />
+            </div>
+            <div className="login-brand-copy">
+              <h1 className="login-brand-title">醫院通 管理台</h1>
+              <p className="login-tagline">醫院通管理系統・院內協作中樞</p>
+            </div>
           </div>
-          <h1 className="login-brand-title">醫院通 管理台</h1>
           <h2 className="login-heading">後台登入</h2>
-          <p className="login-tagline">醫院通管理系統・院內協作中樞</p>
           <p className="login-desc">醫院通管理後台：請輸入員工帳號代號與驗證碼。</p>
         </div>
 
