@@ -22,6 +22,9 @@ from rules.candidates import applies
 from rules.demo_drafts import list_examples
 from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
 from rules.queue_mock import MockQueue, format_estimate
+
+# D-053：第一次提問且沒有起點、沒有確認站點時，預設在一樓正門
+DEFAULT_START_NODE = "N1_ENTRANCE"
 from rules.rbac import (
     Account, Forbidden, approve_request, authorize, reject_request, submit_data_change,
     submit_settings_change, visible_tabs,
@@ -278,6 +281,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         if start_node is None and visit.log:
             last = max(visit.log, key=lambda x: x[1])[0]
             start_node = static.station_nodes.get(steps[last].station) if last in steps else None
+        if start_node is None and DEFAULT_START_NODE in static.node_names:
+            start_node = DEFAULT_START_NODE
         if start_node is None:
             return jsonify(status="needs_start_selection", message="請先選擇你目前所在的站點")
         if start_node not in static.node_names:

@@ -89,3 +89,13 @@ describe('範例問題(D-049)', () => {
     expect(await screen.findByText(text.trim(), { selector: '.bubble *, .bubble' })).toBeInTheDocument()
   })
 })
+
+describe('對話輸入列(D-054)', () => {
+  it('TC-UI-49 輸入框與送出鈕在同一個膠囊內，「今日事務」標籤仍可被讀出', async () => {
+    renderWithApp(<ChatPage />, { api: makeApi() })
+    const input = await screen.findByLabelText('今日事務')
+    const pill = input.closest('.composer-pill')
+    expect(pill).not.toBeNull()
+    expect(pill!.contains(screen.getByRole('button', { name: '送出' }))).toBe(true)
+  })
+})

@@ -179,8 +179,10 @@ def test_tc_api_20_itinerary_empty_before_ai(env, mock_ids):
     assert body["name"] == "林曉安" and "today_text" in body
 
 
-def test_tc_api_21_confirmed_only_when_published(env, make_env, mock_ids):
+def test_tc_api_21_confirmed_only_when_published(env, make_env, mock_ids, monkeypatch):
+    import app as appmod
     from tests.integration.conftest import out_of_scope_output
+    monkeypatch.setattr(appmod, "DEFAULT_START_NODE", "N_NOT_EXIST")  # D-053 之後，需選起點只在預設節點不存在時發生
     h = env.patient("林曉安", mock_ids)
     vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
     # (b) 需選起點

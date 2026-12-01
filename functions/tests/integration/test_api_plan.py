@@ -32,12 +32,24 @@ def test_tc_api_07_text_is_trimmed(env, mock_ids):
     assert seen == ["抽血"]
 
 
-def test_tc_api_08_no_start_asks_user(env, mock_ids):
+def test_tc_api_08_no_start_defaults_to_entrance(env, mock_ids):
+    """D-053(取代舊「沒有起點就請使用者選擇」)：預設起點為一樓正門。"""
     h, vid = _start(env, mock_ids)
+    seen = []
+    env.planner._steps = [lambda pi: (seen.append(pi.current_node), __import__(
+        "tests.integration.conftest", fromlist=["good_output"]).good_output(pi))[1]]
     r = _plan(env, h, vid, "抽血")
     assert r.status_code == 200
-    body = r.get_json()
-    assert body["status"] == "needs_start_selection"
+    assert r.get_json()["status"] != "needs_start_selection"
+    assert seen == ["N1_ENTRANCE"]  # TC-API-22
+
+
+def test_tc_api_23_entrance_missing_asks_user(env, mock_ids, monkeypatch):
+    import app as appmod
+    monkeypatch.setattr(appmod, "DEFAULT_START_NODE", "N_NOT_EXIST")
+    h, vid = _start(env, mock_ids)
+    r = _plan(env, h, vid, "抽血")
+    assert r.get_json()["status"] == "needs_start_selection"
     assert env.planner.calls == []
 
 

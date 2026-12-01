@@ -187,10 +187,10 @@ export function ChatPage() {
       </div>
 
       <div className="chat-composer">
-        <label htmlFor="today" className="composer-label">
+        <label htmlFor="today" className="composer-label sr-only">
           今日事務
         </label>
-        <div className="composer-row">
+        <div className="composer-pill">
           <textarea
             id="today"
             className="composer-input"
