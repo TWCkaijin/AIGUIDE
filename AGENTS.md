@@ -11,14 +11,14 @@
 ### 使用資料
 
 - 涉及上述 UI 任務時，先讀取 `.claude/skills/apple-hig/SKILL.md`，再依任務讀取 `PLATFORMS.md`、`FOUNDATIONS.md`、`COMPONENTS.md`、`PATTERNS.md`、`CHECKLIST.md` 的相關章節。
-- 已存在 `DESIGN.md` 時，先讀與本次變更相關的設計決策；新決策合併回該文件。
+- 已存在 `ui-design.md` 時，先讀與本次變更相關的設計決策；新決策合併回該文件。
 - 重要細節以 Apple 現行 HIG 查證(https://developer.apple.com/design/human-interface-guidelines/)。區分官方要求、官方建議、Skill 整理與專案選擇。
 - 找不到 Skill、無法開啟來源或無法執行驗證時，回報具體缺口；不要宣稱已讀取或已通過。
 
 ### 設計與實作
 
 - 從使用者任務、資訊層級與導覽開始，說明元件選擇的理由。
-- 病人端：手機優先的 iOS 風格；後台：Apple 風格的桌面 Web(見 `DESIGN.md`)。
+- 病人端：手機優先的 iOS 風格；後台：Apple 風格的桌面 Web(見 `ui-design.md`)。
 - 使用語意化色彩、文字層級與一致的元件規則；支援亮色與暗色(跟隨系統)。
 - 可點擊目標至少 44×44 px(桌面後台至少 28×28 px)；文字縮放與瀏覽器放大不得裁切。
 - 檢查螢幕閱讀器標籤、閱讀順序、焦點順序、對比(一般文字 4.5:1)、`prefers-reduced-motion`、`prefers-contrast`。

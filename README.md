@@ -11,7 +11,7 @@
 | `decisions.md` | 所有數值、名單、規則的決定(D-xxx) |
 | `test-cases.md` | 262 個測試案例(規則案例 211) |
 | `tasks.md` / `DEVLOG.md` | 任務進度與開發日誌 |
-| `DESIGN.md` / `AGENTS.md` | 介面設計規則 |
+| `ui-design.md` / `AGENTS.md` | 介面設計規則 |
 | `CLAUDE.md` | 本專案工作規則 |
 
 ## 目錄

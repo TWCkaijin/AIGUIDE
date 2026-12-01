@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../AppContext'
 import type { Landmark } from '../types'
 
-/** 我需要求助(FR-23)：固定在病人端頂部求助列，一次點擊直接通報(DESIGN.md Q2)。 */
+/** 我需要求助(FR-23)：固定在病人端頂部求助列，一次點擊直接通報(ui-design.md Q2)。 */
 export function HelpButton() {
   const { api, stationId, staticData } = useApp()
   const [state, setState] = useState<'idle' | 'sent' | 'error'>('idle')

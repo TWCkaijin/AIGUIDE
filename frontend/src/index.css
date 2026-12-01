@@ -1,4 +1,4 @@
-/* 設計規則見 DESIGN.md：系統字型、語意色彩(亮暗兩組)、44px 觸控目標、尊重減少動態與高對比 */
+/* 設計規則見 ui-design.md：系統字型、語意色彩(亮暗兩組)、44px 觸控目標、尊重減少動態與高對比 */
 :root {
   color-scheme: light dark;
   --bg: #f2f2f7;

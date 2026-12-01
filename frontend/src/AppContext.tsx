@@ -8,7 +8,7 @@ interface AppValue {
   plan: PlanResult | null
   setPlan: (p: PlanResult | null) => void
   staticData: StaticData | null
-  /** 使用者最近選的起點站(求助時帶上，DESIGN.md Q5)；沒選過為 null */
+  /** 使用者最近選的起點站(求助時帶上，ui-design.md Q5)；沒選過為 null */
   stationId: string | null
   setStationId: (id: string | null) => void
   loginPatient: (mockId: string, code: string) => Promise<void>

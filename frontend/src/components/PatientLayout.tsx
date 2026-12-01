@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { HelpButton } from './HelpButton'
 import { TabIcon, type TabIconName } from './TabIcon'
 
-// 底部分頁列只放導覽、不放動作(DESIGN.md Q1)；登出在使用者資訊頁
+// 底部分頁列只放導覽、不放動作(ui-design.md Q1)；登出在使用者資訊頁
 const TABS: [string, string, TabIconName][] = [
   ['/chat', 'AI 對話', 'chat'],
   ['/itinerary', '今日行程', 'list'],

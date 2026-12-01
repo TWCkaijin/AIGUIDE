@@ -25,7 +25,7 @@ describe('HelpButton', () => {
   })
 })
 
-describe('HelpButton 地標引導(DESIGN.md Q5)', () => {
+describe('HelpButton 地標引導(ui-design.md Q5)', () => {
   const LM = { id: 'LM_CLOCK', name: '測試大型時鐘', route_node_ids: ['N1_REGISTRATION', 'N1_LOBBY'], length_m: 10 }
 
   it('TC-UI-29 選過起點：求助帶站點，並顯示地標與路線', async () => {

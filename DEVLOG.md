@@ -312,3 +312,9 @@
 - 前端 `package.json` 補 `npm test`(`vitest run`)，與 README 指令一致。
 - 發現並修正：使用者填入 `ANTHROPIC_API_KEY` 後，`test_agent_mode_without_key_does_not_publish` 失敗(結果隨本機金鑰改變)。`functions/tests/integration/conftest.py` 新增 autouse 夾具，整合測試固定視為沒有金鑰。修正後 Python 350 通過、3 略過；前端測試通過。
 - 未驗證：README 的手動步驟沒有重新走過一遍；有金鑰時的真實 AI 流程(10.2)尚未做。
+
+## 2026-12-01 — 修復 design.md 被蓋掉、新增改版規格 v2
+
+- **事故**：macOS 檔名不分大小寫，`e3f4dba` 新增的 `DESIGN.md`(介面設計草稿)覆蓋了原本的 `design.md`(324 行系統設計)。之後兩次 commit 又在被覆蓋的檔案上修改。
+- **修復**：從 `780fa15` 取回原 `design.md`(已含 D-045 的 API 表)，並補回 Q5 的求助回覆 `landmark` 說明；介面設計文件改名為 `ui-design.md`，同步更新 AGENTS.md、README、test-cases.md 與前端註解中的引用。
+- 新增 `ui-design.md` 第 10 節「改版規格 v2：原生 iOS App 感」(使用者回報畫面沒有設計感)；分工：agy(Gemini 4 Neon)寫前端，Claude 審查與測試。
