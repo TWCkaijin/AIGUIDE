@@ -3,6 +3,11 @@
 只檢查「資料彼此是否對得上」，不判斷內容是否符合真實醫院；內容由小組依 D-019 核對。
 """
 import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functions"))
+from rules.purpose import PURPOSES  # noqa: E402
 import re
 import sys
 from collections import defaultdict, deque
@@ -89,7 +94,7 @@ def main(d: Path) -> list[str]:
             if r not in steps:
                 errs.append(f"步驟 {s['id']} 依賴不存在的步驟 {r}")
         if s["when"].startswith("purpose:"):  # D-062
-            if s["when"] not in ("purpose:regular", "purpose:military"):
+            if s["when"].removeprefix("purpose:") not in PURPOSES:
                 errs.append(f"步驟 {s['id']} 的就醫目的不認得：{s['when']}")
         elif s["when"] != "always":
             oid = s["when"].removeprefix("order:")

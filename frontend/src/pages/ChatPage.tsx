@@ -23,8 +23,10 @@ const SIDE_STATUSES = ['queue_answer', 'arrival_confirm']
 const EXAMPLE_PROMPTS = [
   '我剛到醫院，請帶我去下一站',
   '我今天要看診，下一步要去哪裡',
-  '我需要走無障礙路線，請帶我去下一站',
-  '我不太熟悉醫院，請一步一步帶我走',
+  '我今天要做自費健康檢查',
+  '我要打流感疫苗',
+  '我要開診斷證明',
+  '我來領慢性病連續處方箋',
 ] as const
 
 export function ChatPage() {

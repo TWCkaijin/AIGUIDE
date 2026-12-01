@@ -1,30 +1,39 @@
-"""D-062：就醫目的(一般門診／兵役體檢)與流程規則(TC-PUR-01～03)。"""
+"""D-062、D-064：就醫目的與流程規則(TC-PUR-01～03、TC-FLOW-01)。"""
 import copy
 
 import pytest
 
 from rules.candidates import applies, next_candidates
-from rules.purpose import detect_purpose
+from rules.purpose import PURPOSES, detect_purpose
 from rules.static_data import StaticData
 
 
-def test_tc_pur_01_detect_purpose():
-    for t in ("我今天想要做兵役體檢", "役男體檢要去哪", "徵兵檢查", "來做兵役檢查"):
-        assert detect_purpose(t) == "military", t
-    for t in ("我要抽血", "做健康檢查", "我是A50", ""):
-        assert detect_purpose(t) == "regular", t
+def test_tc_flow_01_detect_purpose():
+    cases = {
+        "military": ("我今天想要做兵役體檢", "役男體檢要去哪", "徵兵檢查"),
+        "checkup": ("我今天要做健康檢查", "來做自費健檢", "預約了健檢"),
+        "vaccine": ("我要打流感疫苗", "來打預防針", "預防接種"),
+        "certificate": ("我要開診斷證明", "想申請證明書"),
+        "refill": ("我來領慢性病連續處方箋", "拿慢箋的藥", "我只領藥"),
+        "regular": ("我要抽血", "我是A50", "看完診後要領藥", ""),
+    }
+    for purpose, texts in cases.items():
+        for t in texts:
+            assert detect_purpose(t) == purpose, t
+    assert set(PURPOSES) == set(cases)
+    assert detect_purpose("兵役體檢前先做健康檢查") == "military"  # 先符合者為準
 
 
 def test_applies_purpose_rules():
     assert applies("always", [], "military") and applies("always", [], "regular")
     assert applies("purpose:military", [], "military") and not applies("purpose:military", [], "regular")
-    assert applies("purpose:regular", [], "regular") and not applies("purpose:regular", [], "military")
+    assert applies("purpose:regular", [], "regular") and not applies("purpose:regular", [], "vaccine")
     assert applies("order:EXAM_BLOOD", ["EXAM_BLOOD"])  # 舊呼叫方式仍可用(預設 regular)
 
 
-def _static(raw):
-    if not any(s["id"] == "STEP_MILITARY_EXAM" for s in raw["flow"]["steps"]):
-        pytest.skip("資料沒有兵役體檢步驟(D-062)")
+def _static(raw, need="STEP_MILITARY_EXAM"):
+    if not any(s["id"] == need for s in raw["flow"]["steps"]):
+        pytest.skip(f"資料沒有 {need}(D-062、D-064)")
     return StaticData.from_raw(copy.deepcopy(raw), version="v1")
 
 
@@ -44,3 +53,17 @@ def test_tc_pur_03_dependency_check_uses_purpose(raw):
     assert check_dependencies(st, "ST_MILITARY_EXAM", orders=[], completed=set(), purpose="military").ok
     assert not check_dependencies(st, "ST_MILITARY_EXAM", orders=[], completed=set(), purpose="regular").ok
     assert not check_dependencies(st, "ST_CLINIC", orders=[], completed=set(), purpose="military").ok
+
+
+def test_tc_flow_02_checkup_order_and_report_gate(raw):
+    st = _static(raw, "STEP_CK_REPORT")
+    c0 = next_candidates(st, orders=[], completed=set(), purpose="checkup")
+    assert c0.stations == frozenset({"ST_CHECKUP_DESK"})
+    c1 = next_candidates(st, orders=[], completed={"STEP_CK_REG"}, purpose="checkup")
+    assert len(c1.stations) == 4 and "ST_CHECKUP_DESK" not in c1.stations  # 四項檢查順序不限
+    c2 = next_candidates(st, orders=[], completed={"STEP_CK_REG", "STEP_CK_BLOOD", "STEP_CK_ECG", "STEP_CK_US"},
+                         purpose="checkup")
+    assert c2.stations == frozenset({"ST_RADIOLOGY"})  # 報告解說要等四項都完成
+    c3 = next_candidates(st, orders=[], completed={"STEP_CK_REG", "STEP_CK_BLOOD", "STEP_CK_ECG", "STEP_CK_US",
+                                                   "STEP_CK_XRAY"}, purpose="checkup")
+    assert c3.stations == frozenset({"ST_CHECKUP_DESK"})
