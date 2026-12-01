@@ -21,14 +21,15 @@ CHECK_OUTPUT_SCHEMA: dict = {
 
 def make_agent_checker(sdk, *, system_prompt: str, flow: dict | None, orders: Iterable[str],
                        completed: Collection[str], timeout_seconds: float = 30,
-                       max_tokens: int = 2000) -> Callable[[dict], CheckVerdict]:
+                       max_tokens: int = 2000, model: str | None = None,
+                       effort: str | None = None) -> Callable[[dict], CheckVerdict]:
     orders, completed = list(orders), sorted(completed)
 
     def check(output: dict) -> CheckVerdict:
         content = json.dumps({"output": output, "flow": flow, "orders": orders, "completed": completed},
                              ensure_ascii=False, sort_keys=True)
         request = make_request(system_prompt=system_prompt, content=content, schema=CHECK_OUTPUT_SCHEMA,
-                               max_tokens=max_tokens, timeout_seconds=timeout_seconds)
+                               max_tokens=max_tokens, timeout_seconds=timeout_seconds, model=model, effort=effort)
         try:
             text, stop_reason = call_model(sdk, request)
         except AiError as e:

@@ -3,7 +3,71 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
+import { setPref, usePrefs, type Accent, type Size, type Theme } from '../prefs'
 import type { Me } from '../types'
+
+function PrefGroup<T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string
+  value: T
+  options: [T, string][]
+  onPick: (v: T) => void
+}) {
+  return (
+    <div className="pref-row">
+      <span className="pref-label" id={`pref-${label}`}>
+        {label}
+      </span>
+      <div className="pref-options" role="group" aria-labelledby={`pref-${label}`}>
+        {options.map(([v, text]) => (
+          <button
+            key={v}
+            type="button"
+            className="pref-btn"
+            aria-pressed={value === v}
+            onClick={() => onPick(v)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** D-059：偏好設定，存在這台裝置的瀏覽器，不送後端。 */
+function PrefsCard() {
+  const prefs = usePrefs()
+  return (
+    <>
+      <h2 className="section-header">偏好設定</h2>
+      <div className="grouped-card pref-card">
+        <PrefGroup<Theme>
+          label="色系"
+          value={prefs.theme}
+          options={[['system', '跟隨系統'], ['light', '亮色'], ['dark', '暗色']]}
+          onPick={(v) => setPref('theme', v)}
+        />
+        <PrefGroup<Accent>
+          label="強調色"
+          value={prefs.accent}
+          options={[['blue', '藍'], ['teal', '青'], ['purple', '紫']]}
+          onPick={(v) => setPref('accent', v)}
+        />
+        <PrefGroup<Size>
+          label="文字大小"
+          value={prefs.size}
+          options={[['sm', '小'], ['md', '標準'], ['lg', '大'], ['xl', '特大']]}
+          onPick={(v) => setPref('size', v)}
+        />
+      </div>
+    </>
+  )
+}
 
 export function ProfilePage() {
   const { api, logout, stationId, staticData } = useApp()
@@ -96,6 +160,8 @@ export function ProfilePage() {
           )}
         </>
       ) : null}
+
+      <PrefsCard />
 
       <div className="grouped-card logout-card">
         <button

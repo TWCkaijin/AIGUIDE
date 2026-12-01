@@ -401,3 +401,10 @@
 - WIF：pool `github-pool`、provider `github-provider`(限 TWCkaijin/AIGUIDE)、服務帳號 `github-deployer`；GitHub 變數 WIF_PROVIDER、WIF_SERVICE_ACCOUNT、FIREBASE_API_KEY(公開值)。工作流程 `.github/workflows/deploy.yml`。
 - 線上測試碼是另外產生的隨機 8 碼(不是本機的)，存在 Secret Manager。
 - 線上換憑證失敗(CONFIGURATION_NOT_FOUND)：專案尚未啟用 Firebase Authentication，已以 API 執行 initializeAuth；之後換憑證與 /api/me 正常。FirestoreStore 改延後建立連線，CI 部署成功(run 46664458025)。
+
+## 2026-12-01 第二輪使用者回饋(D-056～D-059)
+- 後端：模型白名單與 `effort` 真的接到 Claude 請求(原本 `settings.model` 被忽略，一律用常數)；`rules/queue_wait.py`(號碼估算、抵達用語)、隨機叫號、`POST /api/visits/<vid>/complete`。已有規劃時，對話新輸入視為補充。
+- 實測抓到既有 bug：完成紀錄存 Firestore 用了巢狀陣列(`[[step, at]]`)，在 Emulator 回 500；改存物件並加測試。**線上版仍有此 bug，推送部署後才修正。**
+- 前端：品牌圖標(病人端十字＋路線、後台盾牌＋十字)與分頁標題／favicon、頂部使用者標示、Enter 送出(組字中不送出)、移除補充欄位、10 組輸入提示、偏好設定(色系／強調色／文字大小)、「我已抵達，完成這一站」與抵達確認卡、後台模型設定欄位。
+- 結果：Python 387 通過(僅本機測試碼造成的 test_tc_auth_07 失敗)、前端 87 通過、build 通過、lint 無新增。瀏覽器看過桌面與手機對話頁、號碼估算、抵達確認、偏好設定。
+- 未做／未驗證：第 10 點使用者未填；今日行程頁沒有完成按鈕(只在對話)；後台新欄位只跑單元測試，沒在瀏覽器看；effort 對各模型是否可用未以真實金鑰逐一驗證；完成後 AI 重新規劃曾因守門規則轉服務台(AI 不穩，已知)；偏好設定在後台沒有操作入口。

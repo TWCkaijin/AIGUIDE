@@ -75,15 +75,19 @@ PLAN_OUTPUT_SCHEMA: dict = {
 }
 
 
-def make_request(*, system_prompt: str, content: str, schema: dict, max_tokens: int, timeout_seconds) -> dict:
+def make_request(*, system_prompt: str, content: str, schema: dict, max_tokens: int, timeout_seconds,
+                 model: str | None = None, effort: str | None = None) -> dict:
     """共用的請求格式：不帶取樣參數、不帶工具(Claude Haiku 5.5 不接受非預設取樣參數)。"""
+    output_config: dict = {"format": {"type": "json_schema", "schema": schema}}
+    if effort and effort != "auto":  # D-056：auto 代表不送出 effort
+        output_config["effort"] = effort
     return {
-        "model": MODEL_ID,
+        "model": model or MODEL_ID,
         "max_tokens": max_tokens,
         "timeout": timeout_seconds,
         "system": system_prompt,
         "messages": [{"role": "user", "content": content}],
-        "output_config": {"format": {"type": "json_schema", "schema": schema}},
+        "output_config": output_config,
     }
 
 
@@ -122,7 +126,9 @@ def default_sdk(api_key: str):
 
 
 class ClaudePlannerClient:
-    def __init__(self, api_key: str | None, *, system_prompt: str, sdk_client=None):
+    def __init__(self, api_key: str | None, *, system_prompt: str, sdk_client=None,
+                 model: str | None = None, effort: str | None = None):
+        self._model, self._effort = model, effort
         self._api_key = api_key
         self._system_prompt = system_prompt
         self._sdk = sdk_client
@@ -143,7 +149,8 @@ class ClaudePlannerClient:
         if self._sdk is None:
             self._sdk = default_sdk(self._api_key)
         request = make_request(system_prompt=self._system_prompt, content=plan_input.to_json(),
-                               schema=PLAN_OUTPUT_SCHEMA, max_tokens=max_tokens, timeout_seconds=timeout_seconds)
+                               schema=PLAN_OUTPUT_SCHEMA, max_tokens=max_tokens, timeout_seconds=timeout_seconds,
+                               model=self._model, effort=self._effort)
         text, stop_reason = call_model(self._sdk, request)
         if stop_reason == "refusal" or text is None:
             return AiPlanResponse(data=None, stop_reason=stop_reason)

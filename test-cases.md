@@ -641,3 +641,22 @@
 | TC-DEP-01 | 本機資料夾不存在、Firestore 集合 `mock_data` 有各檔 | `create_app` 讀回資料，`/api/health` 與登入可用 |
 | TC-DEP-02 | 集合不存在或缺必要檔 | 明確錯誤，不用空資料啟動 |
 | TC-DEP-03 | 建置模式 `admin` 時開啟 `/` | 導向 `/admin`；一般模式維持導向 `/chat` |
+
+## 補充：第二輪改版(D-056～D-059)
+
+| 編號 | 內容 | 預期 |
+|---|---|---|
+| TC-SET-09 | 送簽 model 為白名單外的值、effort 非 auto/low/medium/high | 拒絕(400) |
+| TC-SET-10 | 簽核後規劃請求使用新的 model、effort；effort=auto 時請求不含 effort | 請求內容正確 |
+| TC-Q-01 | 「我是 A50」且下一站有叫號 | 不呼叫 AI；回覆含目前叫號、前面人數、預計等候、「模擬叫號資料」 |
+| TC-Q-02 | 號別不同／已過號／沒有叫號資料 | 固定文字，不估算 |
+| TC-Q-03 | 兩位病人各自第一次進入 | 目前叫號為隨機但格式同樣板、範圍 1～60；同一病人重複讀取不變 |
+| TC-DONE-01 | POST complete | 該站步驟完成，回傳下一站規劃；全完成回 all_done |
+| TC-DONE-02 | 對話輸入「我到了」且已有發布的下一站 | 不呼叫 AI；回 arrival_confirm；沒有下一站時照一般規劃 |
+| TC-UI-51 | 輸入框按 Enter | 送出；組字中(isComposing)的 Enter 不送出；Shift+Enter 不送出 |
+| TC-UI-52 | 補充需求欄位 | 不存在 |
+| TC-UI-53 | placeholder | 為內建 10 組之一 |
+| TC-UI-54 | 頂部使用者標示 | 顯示姓名與首字頭像 |
+| TC-UI-55 | 偏好設定 | 切換色系／強調色／字級會寫入 `data-*` 屬性與 localStorage |
+| TC-UI-56 | 完成按鈕、確認卡 | 按下呼叫 complete，畫面換成下一站 |
+| TC-UI-57 | 後台模型設定 | 可送出 model、effort、逾時等欄位 |

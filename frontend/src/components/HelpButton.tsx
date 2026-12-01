@@ -6,10 +6,12 @@ import { Icon } from './Icon'
 interface Props {
   /** 在頂部列使用時傳入左側品牌／標題區，讓求助回覆橫幅可自然撐滿頂部列下方。 */
   leading?: ReactNode
+  /** 頂部列右側、求助鈕左邊的內容(例如使用者標示) */
+  trailing?: ReactNode
 }
 
 /** 我需要求助(FR-23)：固定在病人端頂部求助列，一次點擊直接通報(ui-design.md Q2、10.3)。 */
-export function HelpButton({ leading }: Props) {
+export function HelpButton({ leading, trailing }: Props) {
   const { api, stationId, staticData } = useApp()
   const [state, setState] = useState<'idle' | 'sent' | 'error'>('idle')
   const [sending, setSending] = useState(false)
@@ -103,7 +105,10 @@ export function HelpButton({ leading }: Props) {
       <>
         <div className="topbar-row">
           {leading}
-          {button}
+          <div className="topbar-actions">
+            {trailing}
+            {button}
+          </div>
         </div>
         {banner}
       </>

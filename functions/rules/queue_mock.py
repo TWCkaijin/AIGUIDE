@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import re
 from dataclasses import dataclass
 
 NO_DATA_TEXT = "暫無資料"
@@ -31,9 +32,25 @@ class MockQueue:
     def __init__(self, data: Mapping[str, Mapping]):
         self._data = data
 
-    def display(self, station_id: str) -> QueueDisplay:
+    def roll(self, rng) -> dict[str, str]:
+        """D-057：每次就醫隨機產生各站「目前叫號」，字母與位數取自樣板，數字 1～60(位數不足時取最大值)。"""
+        out = {}
+        for sid, row in self._data.items():
+            m = re.fullmatch(r"([A-Za-z])(\d+)", str(row.get("current_number", "")))
+            if not m:
+                continue
+            width = len(m.group(2))
+            n = rng.randint(1, min(60, 10 ** width - 1))
+            out[sid] = f"{m.group(1)}{n:0{width}d}"
+        return out
+
+    def per_person_minutes(self, station_id: str, default: int) -> int:
+        v = self._data.get(station_id, {}).get("minutes_per_person")
+        return v if isinstance(v, int) and v > 0 else default
+
+    def display(self, station_id: str, current_number: str | None = None) -> QueueDisplay:
         row = self._data.get(station_id, {})
-        wait, number = row.get("wait_minutes"), row.get("current_number")
+        wait, number = row.get("wait_minutes"), current_number or row.get("current_number")
         return QueueDisplay(
             wait_text=NO_DATA_TEXT if wait is None else str(wait),
             number_text=NO_DATA_TEXT if number is None else str(number),

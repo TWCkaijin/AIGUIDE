@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AdminLogo } from '../components/Brand'
 import { useApp } from '../AppContext'
 import { Icon, type IconName } from '../components/Icon'
 import { FloatingField, InlineMessage } from '../components/ui'
@@ -58,10 +59,11 @@ function AdminLogin() {
 
       <main className="login login-glass page-enter">
         <div className="login-hero">
-          <div className="app-icon-tile app-icon-keynote" aria-hidden="true">
-            <Icon name="shield" size={36} />
+          <div className="app-icon-tile app-icon-keynote app-icon-logo" aria-hidden="true">
+            <AdminLogo size={76} />
           </div>
-          <h1 className="login-brand-title">後台登入</h1>
+          <h1 className="login-brand-title">醫院通 管理台</h1>
+          <h2 className="login-heading">後台登入</h2>
           <p className="login-tagline">醫院通管理系統・院內協作中樞</p>
           <p className="login-desc">醫院通管理後台：請輸入員工帳號代號與驗證碼。</p>
         </div>
@@ -138,11 +140,11 @@ export function AdminApp() {
       <aside className="admin-side">
         <div className="admin-side-top">
           <div className="admin-brand-row">
-            <span className="brand-mark" aria-hidden="true">
-              <Icon name="hospital" size={16} />
+            <span className="brand-mark brand-mark-logo" aria-hidden="true">
+              <AdminLogo size={32} />
             </span>
             <div>
-              <h1>後台</h1>
+              <h1>醫院通 管理台</h1>
               <p className="caption">醫院通管理系統</p>
             </div>
           </div>

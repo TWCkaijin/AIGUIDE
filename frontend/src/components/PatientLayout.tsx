@@ -1,7 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useApp } from '../AppContext'
+import type { Me } from '../types'
 import { HelpButton } from './HelpButton'
-import { Icon } from './Icon'
+import { ClientLogo } from './Brand'
 import { TabIcon, type TabIconName } from './TabIcon'
 
 // 底部分頁列只放導覽、不放動作(ui-design.md Q1)；登出在使用者資訊頁
@@ -16,6 +18,16 @@ const TABS: [string, string, TabIconName][] = [
 export function PatientLayout() {
   const { pathname } = useLocation()
   const [scrolled, setScrolled] = useState(false)
+  const { api } = useApp()
+  const [me, setMe] = useState<Me | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    api.me().then((m) => alive && setMe(m)).catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [api])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36)
@@ -32,10 +44,20 @@ export function PatientLayout() {
       <div className="app" data-scrolled={scrolled ? 'true' : 'false'}>
         <header className="topbar">
           <HelpButton
+            trailing={
+              me ? (
+                <span className="user-chip" data-testid="user-chip">
+                  <span className="user-avatar" aria-hidden="true">
+                    {me.name.trim().slice(0, 1)}
+                  </span>
+                  <span className="user-name">{me.name}</span>
+                </span>
+              ) : null
+            }
             leading={
               <div className="topbar-leading">
-                <span className="brand-mark" aria-hidden="true">
-                  <Icon name="hospital" size={16} />
+                <span className="brand-mark brand-mark-logo" aria-hidden="true">
+                  <ClientLogo size={30} />
                 </span>
                 <span className="brand">{scrolled && currentTab ? currentTab[1] : '醫院通'}</span>
               </div>

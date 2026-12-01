@@ -4,6 +4,8 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import random
+import time
 from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
@@ -22,6 +24,7 @@ from rules.candidates import applies
 from rules.demo_drafts import list_examples
 from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
 from rules.queue_mock import MockQueue, format_estimate
+from rules.queue_wait import DEFAULT_MINUTES_PER_PERSON, estimate_wait, is_arrival_phrase, parse_ticket
 
 # D-053：第一次提問且沒有起點、沒有確認站點時，預設在一樓正門
 DEFAULT_START_NODE = "N1_ENTRANCE"
@@ -97,13 +100,14 @@ class _State:
             self.visits[vid] = Visit(patient_id=mock_id, user_id=mock_id,
                                      orders=self.patients[mock_id]["orders"],
                                      registered_exams=[x["id"] for x in exams])
+            self.visits[vid].queue_numbers = self.queue.roll(random.Random())  # D-057
             self.mirror_visit(vid)
         return vid, self.visits[vid]
 
     def mirror_visit(self, vid: str) -> None:
         v = self.visits[vid]
         self.store.set("visits", vid, {"visit_id": vid, "patient_id": v.patient_id, "user_id": v.user_id,
-                                       "orders": list(v.orders), "log": [list(x) for x in v.log],
+                                       "orders": list(v.orders), "log": [{"step": a, "at": b} for a, b in v.log],  # Firestore 不允許巢狀陣列
                                        "today_text": v.today_text})
 
     def mirror_notifications(self, user_id: str) -> None:
@@ -135,7 +139,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         if planner is not None:
             return planner
         if api_key:
-            return ClaudePlannerClient(api_key, system_prompt=_prompt(settings, "planner"), sdk_client=agent_sdk)
+            return ClaudePlannerClient(api_key, system_prompt=_prompt(settings, "planner"), sdk_client=agent_sdk,
+                                       model=settings.model, effort=settings.effort)
         return UnavailablePlanner()
 
     def agent_checker_for(settings, visit, static_flow):
@@ -145,7 +150,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             return unavailable
         return make_agent_checker(agent_sdk, system_prompt=_prompt(settings, "checker"), flow=static_flow,
                                   orders=visit.orders, completed=visit.completed,
-                                  timeout_seconds=settings.call_timeout_seconds)
+                                  timeout_seconds=settings.call_timeout_seconds,
+                                  model=settings.model, effort=settings.effort)
 
     def state() -> _State:
         if "s" not in holder:
@@ -323,7 +329,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             visit.confirmed = True  # D-049
             out = result.output
             walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
-            q = s.queue.display(out["next_station_id"])
+            visit.last_station = out["next_station_id"]
+            q = s.queue.display(out["next_station_id"], visit.queue_numbers.get(out["next_station_id"]))
             body.update(walk_estimate={"text": walk.text, "tag": walk.tag},
                         total_estimate={"text": total.text, "tag": total.tag},
                         queue={"wait_text": q.wait_text, "number_text": q.number_text,
@@ -362,6 +369,27 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         return jsonify(visit_id=vid, today_text=v.today_text, orders=list(v.orders),
                        completed=sorted(v.completed))
 
+    def station_payload(s, station_id):
+        return {"id": station_id, "name": s.versions.static().station_names[station_id]}
+
+    def side_answer(s, visit, text):
+        """D-057、D-058：號碼等候與抵達確認由規則程式回答，不呼叫 AI。沒有命中回 None。"""
+        ticket = parse_ticket(text)
+        if ticket:
+            st = visit.last_station
+            if st is None:
+                return jsonify(status="queue_answer",
+                               message="請先告訴我今天的就醫事務，規劃出下一站後，我才能依叫號估算等候時間。")
+            current = visit.queue_numbers.get(st) or s.queue.display(st).number_text
+            r = estimate_wait(current if current != "暫無資料" else None, ticket,
+                              per_person=s.queue.per_person_minutes(st, DEFAULT_MINUTES_PER_PERSON))
+            return jsonify(status="queue_answer", message=r.text, next_station=station_payload(s, st))
+        if visit.last_station and is_arrival_phrase(text):
+            st = station_payload(s, visit.last_station)
+            return jsonify(status="arrival_confirm", next_station=st,
+                           message=f"請確認您已抵達{st['name']}並完成這一站？")
+        return None
+
     def do_plan(vid, visit, text):
         s = state()
         stripped = visit.set_today_text(text if isinstance(text, str) else "")
@@ -378,7 +406,34 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         visit = own_visit(vid)
         text = (request.get_json(silent=True) or {}).get("text")
         check_text(text)
+        side = side_answer(state(), visit, text.strip())
+        if side is not None:
+            return side
+        if visit.confirmed and visit.today_text and text.strip() != visit.today_text:
+            text = f"{visit.today_text}\n{text.strip()}"  # D-059：已有規劃時，新輸入視為補充
         return do_plan(vid, visit, text)
+
+    @app.post("/api/visits/<vid>/complete")
+    @require("patient")
+    def complete(vid):
+        """D-058：病人確認已抵達／完成目前的下一站，登錄完成後自動規劃下一站。"""
+        visit = own_visit(vid)
+        s = state()
+        if not visit.last_station:
+            raise ValueError("還沒有可以完成的下一站")
+        static = s.versions.static()
+        step = next((st for st in static.require_steps()
+                     if st.station == visit.last_station and st.id not in visit.completed), None)
+        if step is None:
+            raise ValueError("這一站已經完成")
+        visit.complete_step(step.id, time.time())
+        visit.last_station = None
+        s.mirror_visit(vid)
+        resp = run_planning(vid, visit, visit.today_text or "", None)
+        body = resp.get_json() if hasattr(resp, "get_json") else None
+        if body and body.get("status") == "no_candidates":
+            return jsonify(status="all_done", message="今日行程已全部完成，辛苦了！")
+        return resp
 
     @app.post("/api/visits/<vid>/replan")
     @require("patient")

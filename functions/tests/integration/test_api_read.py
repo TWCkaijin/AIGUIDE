@@ -106,7 +106,12 @@ def test_tc_read_08_queue(env, mock_ids):
     q = body["queue"]
     assert q["source_label"] == "模擬叫號資料"
     assert q["wait_text"] == (str(row["wait_minutes"]) if "wait_minutes" in row else "暫無資料")
-    assert q["number_text"] == (str(row["current_number"]) if "current_number" in row else "暫無資料")
+    if "current_number" in row:  # D-057：目前叫號每次就醫隨機產生，只檢查格式與範圍
+        tpl = row["current_number"]
+        assert q["number_text"][0] == tpl[0] and len(q["number_text"]) == len(tpl)
+        assert 1 <= int(q["number_text"][1:]) <= 60
+    else:
+        assert q["number_text"] == "暫無資料"
 
 
 def test_tc_read_09_queue_missing(env, tmp_path, mock_ids):

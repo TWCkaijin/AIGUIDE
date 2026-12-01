@@ -1,8 +1,9 @@
 // FR-08、FR-28：TC-UI-07～11；TC-PROP-M4
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatPage } from '../ChatPage'
+import { PLACEHOLDERS } from '../../placeholders'
 import { FALLBACK, PUBLISHED } from '../../test/fixtures'
 import { makeApi, renderWithApp } from '../../test/render'
 
@@ -58,20 +59,6 @@ describe('AI 對話頁', () => {
     expect(screen.getByRole('list', { name: '路線' })).toHaveTextContent('測試服務台')
     expect(screen.queryByTestId('next-station')).toBeNull()
   })
-
-  it('TC-UI-11 補充需求：有內容才重新規劃', async () => {
-    const replan = vi.fn().mockResolvedValue(PUBLISHED)
-    renderWithApp(<ChatPage />, { plan: PUBLISHED, api: makeApi({ replan }) })
-    const user = userEvent.setup()
-    await screen.findByTestId('next-station')
-    await user.type(screen.getByLabelText('補充需求'), '   ')
-    await user.click(screen.getByRole('button', { name: '補充並重新規劃' }))
-    expect(replan).not.toHaveBeenCalled()
-    await user.clear(screen.getByLabelText('補充需求'))
-    await user.type(screen.getByLabelText('補充需求'), '想先去廁所')
-    await user.click(screen.getByRole('button', { name: '補充並重新規劃' }))
-    expect(replan.mock.calls[0].slice(0, 2)).toEqual(['VISIT-MOCK-TEST01', '想先去廁所'])
-  })
 })
 
 describe('範例問題(D-049)', () => {
@@ -97,5 +84,80 @@ describe('對話輸入列(D-054)', () => {
     const pill = input.closest('.composer-pill')
     expect(pill).not.toBeNull()
     expect(pill!.contains(screen.getByRole('button', { name: '送出' }))).toBe(true)
+  })
+})
+
+describe('第二輪改版(D-057～D-059)', () => {
+  it('TC-UI-51 Enter 送出；輸入法組字中的 Enter 與 Shift+Enter 不送出', async () => {
+    const api = makeApi({ plan: vi.fn().mockResolvedValue(PUBLISHED) })
+    renderWithApp(<ChatPage />, { api })
+    const user = userEvent.setup()
+    const box = await screen.findByLabelText('今日事務')
+    await user.type(box, '抽血')
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 })
+    await user.keyboard('{Shift>}{Enter}{/Shift}')
+    expect(api.plan).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    await vi.waitFor(() => expect(api.plan).toHaveBeenCalled())
+    expect((api.plan as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe('抽血')
+  })
+
+  it('TC-UI-52 沒有「補充需求」欄位', async () => {
+    renderWithApp(<ChatPage />, { plan: PUBLISHED })
+    await screen.findByTestId('next-station')
+    expect(screen.queryByLabelText('補充需求')).toBeNull()
+    expect(screen.queryByRole('button', { name: '補充並重新規劃' })).toBeNull()
+  })
+
+  it('TC-UI-53 輸入提示是內建 10 組之一', async () => {
+    renderWithApp(<ChatPage />)
+    const box = await screen.findByLabelText('今日事務')
+    expect(PLACEHOLDERS).toContain(box.getAttribute('placeholder'))
+    expect(PLACEHOLDERS).toHaveLength(10)
+  })
+
+  it('TC-UI-56 完成按鈕：呼叫 complete，畫面換成下一站', async () => {
+    const next = { ...PUBLISHED, next_station: { id: 'ST_X', name: '測試批價櫃檯' } }
+    const api = makeApi({ complete: vi.fn().mockResolvedValue(next) })
+    renderWithApp(<ChatPage />, { plan: PUBLISHED, api })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '我已抵達，完成這一站' }))
+    expect(api.complete).toHaveBeenCalledWith('VISIT-MOCK-TEST01')
+    expect(await screen.findByText('測試批價櫃檯', { selector: '[data-testid="next-station"]' })).toBeInTheDocument()
+  })
+
+  it('TC-UI-56 全部完成時顯示完成訊息，且不再有完成按鈕', async () => {
+    const api = makeApi({ complete: vi.fn().mockResolvedValue({ status: 'all_done', message: '今日行程已全部完成，辛苦了！' }) })
+    renderWithApp(<ChatPage />, { plan: PUBLISHED, api })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '我已抵達，完成這一站' }))
+    expect(await screen.findByText('今日行程已全部完成，辛苦了！')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我已抵達，完成這一站' })).toBeNull()
+  })
+
+  it('TC-DONE-02 抵達確認卡：確認才呼叫 complete；「還沒」不呼叫', async () => {
+    const confirmPlan = { status: 'arrival_confirm', message: '請確認您已抵達測試抽血站並完成這一站？', next_station: { id: 'ST_BLOOD', name: '測試抽血站' } }
+    const api = makeApi({
+      plan: vi.fn().mockResolvedValue(confirmPlan),
+      complete: vi.fn().mockResolvedValue({ status: 'all_done', message: '今日行程已全部完成，辛苦了！' }),
+    })
+    renderWithApp(<ChatPage />, { api })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('今日事務'), '我到了{Enter}')
+    expect(await screen.findByText('請確認您已抵達測試抽血站並完成這一站？')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '還沒' }))
+    expect(api.complete).not.toHaveBeenCalled()
+    await user.type(screen.getByLabelText('今日事務'), '我到了{Enter}')
+    await user.click(await screen.findByRole('button', { name: '確認已完成' }))
+    expect(api.complete).toHaveBeenCalled()
+  })
+
+  it('TC-Q-01 號碼等候回覆直接顯示為對話訊息', async () => {
+    const api = makeApi({ plan: vi.fn().mockResolvedValue({ status: 'queue_answer', message: '目前叫到 A031，預計等候約 57 分鐘（模擬叫號資料）。' }) })
+    renderWithApp(<ChatPage />, { api })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('今日事務'), '我是A50{Enter}')
+    expect(await screen.findByText(/預計等候約 57 分鐘/)).toBeInTheDocument()
   })
 })

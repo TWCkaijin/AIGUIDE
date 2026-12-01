@@ -38,6 +38,7 @@ export function createApi(): Api {
     plan: (vid, text, startNode) => request('POST', `/api/visits/${vid}/plan`, withStart({ text }, startNode)),
     replan: (vid, supplement, startNode) =>
       request('POST', `/api/visits/${vid}/replan`, withStart({ supplement }, startNode)),
+    complete: (vid) => request('POST', `/api/visits/${vid}/complete`, {}),
     proxyPlan: (vid, text, startNode) =>
       request('POST', `/api/visits/${vid}/proxy-plan`, withStart({ text }, startNode)),
     help: (location) => request('POST', '/api/help', location ? { location } : {}),

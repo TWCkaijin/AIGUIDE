@@ -201,3 +201,15 @@ def test_flow_referencing_missing_station_rejected(store):
 def test_tc_ver_04_plan_record_carries_both_versions(store):
     rec = store.plan_record(plan_input_digest="abc")
     assert rec == {"data_version": "v1", "settings_version": "s1", "plan_input_digest": "abc"}
+
+
+def test_tc_set_09_model_and_effort_validation(store):
+    from rules.versioning import MODEL_CHOICES, EFFORT_CHOICES
+    assert "claude-haiku-5-5" in MODEL_CHOICES and "auto" in EFFORT_CHOICES
+    for bad in ({"model": "gpt-9"}, {"effort": "extreme"}, {"effort": None}):
+        with pytest.raises(ValueError):
+            store.submit_settings_change("ADMIN1", bad)
+    rid = store.submit_settings_change("ADMIN1", {"model": "claude-sonnet-5-5", "effort": "high"})
+    store.approve(rid, "ADMIN2")
+    s = store.active_settings()
+    assert s.model == "claude-sonnet-5-5" and s.effort == "high"

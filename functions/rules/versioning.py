@@ -17,7 +17,9 @@ from rules.static_data import StaticData
 REGISTERED_TOOLS = ("dept_station_lookup", "flow_dependency_lookup", "route_candidates", "mock_queue")
 PROTECTED = ("route_check", "whitelist", "scope_permission")  # 後端強制執行，不可停用(AC-24.5)
 PROMPT_NAMES = ("planner", "checker")
-SETTING_FIELDS = ("prompts", "flow", "checker_mode", "model", "retry_limit", "tools",
+MODEL_CHOICES = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2")  # D-056
+EFFORT_CHOICES = ("auto", "low", "medium", "high")  # D-056
+SETTING_FIELDS = ("prompts", "flow", "checker_mode", "model", "effort", "retry_limit", "tools",
                   "call_timeout_seconds", "max_tokens", "total_wait_cap_seconds")
 
 
@@ -54,6 +56,7 @@ class ModelSettings:
     flow: dict | None = None
     checker_mode: str = "rules"
     model: str = "claude-haiku-5-5"
+    effort: str = "auto"
     retry_limit: int = 3
     tools: dict = field(default_factory=lambda: {t: True for t in REGISTERED_TOOLS})
     call_timeout_seconds: int = 30
@@ -87,8 +90,10 @@ def _validate_settings_change(changes: dict) -> None:
         raise ValueError("checker_mode 不合法")
     if "retry_limit" in changes:
         PipelineSettings(retry_limit=changes["retry_limit"])  # 0～3(D-011 Q-29)
-    if "model" in changes and not (isinstance(changes["model"], str) and changes["model"].strip()):
-        raise ValueError("model 不可為空")
+    if "model" in changes and changes["model"] not in MODEL_CHOICES:
+        raise ValueError("model 不在可選清單內")
+    if "effort" in changes and changes["effort"] not in EFFORT_CHOICES:
+        raise ValueError("effort 不合法")
     for k in ("call_timeout_seconds", "max_tokens", "total_wait_cap_seconds"):
         if k in changes and not (isinstance(changes[k], int) and not isinstance(changes[k], bool) and changes[k] > 0):
             raise ValueError(f"{k} 必須是正整數")

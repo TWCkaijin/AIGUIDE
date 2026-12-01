@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../AppContext'
+import { ClientLogo } from '../components/Brand'
 import { Icon } from '../components/Icon'
 import { FloatingField, InlineMessage } from '../components/ui'
 
@@ -40,8 +41,8 @@ export function LoginPage() {
 
       <main className="login login-glass page-enter">
         <div className="login-hero">
-          <div className="app-icon-tile app-icon-keynote" aria-hidden="true">
-            <Icon name="hospital" size={38} />
+          <div className="app-icon-tile app-icon-keynote app-icon-logo" aria-hidden="true">
+            <ClientLogo size={76} />
           </div>
           <h1 className="login-brand-title">醫院通</h1>
           <p className="login-tagline">就醫動線・智慧導引</p>

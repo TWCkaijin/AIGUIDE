@@ -105,6 +105,8 @@ export interface Api {
   createVisit(): Promise<{ visit_id: string }>
   plan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
   replan(visitId: string, supplement: string, startNode?: string): Promise<PlanResult>
+  /** D-058：確認已抵達／完成目前的下一站，回傳下一站規劃(或 all_done) */
+  complete(visitId: string): Promise<PlanResult>
   proxyPlan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
   help(location?: unknown): Promise<{ alert_id: string; landmark?: Landmark | null }>
   helpAlerts(): Promise<{ alerts: HelpAlert[] }>

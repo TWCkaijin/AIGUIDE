@@ -84,3 +84,15 @@ def test_fake_runs_out_of_steps():
 
 def test_ai_timeout_is_ai_error_but_not_unavailable():
     assert not issubclass(AiTimeout, AiUnavailable)
+
+
+def test_tc_set_10_request_uses_model_and_effort():
+    from ai.claude_client import make_request
+    base = dict(system_prompt="S", content="c", schema={"type": "object"}, max_tokens=100, timeout_seconds=5)
+    r = make_request(**base, model="claude-sonnet-5-5", effort="high")
+    assert r["model"] == "claude-sonnet-5-5" and r["output_config"]["effort"] == "high"
+    assert "format" in r["output_config"]
+    r2 = make_request(**base, model="claude-opus-5-5", effort="auto")
+    assert r2["model"] == "claude-opus-5-5" and "effort" not in r2["output_config"]
+    r3 = make_request(**base)  # 舊呼叫方式仍可用
+    assert r3["model"] == MODEL_ID and "effort" not in r3["output_config"]

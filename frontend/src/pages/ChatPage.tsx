@@ -1,16 +1,23 @@
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useApp } from '../AppContext'
 import { HelpButton } from '../components/HelpButton'
 import { Icon } from '../components/Icon'
 import { PlanView } from '../components/PlanView'
 import { StartSelector } from '../components/StartSelector'
+import { pickPlaceholder } from '../placeholders'
 import { InlineMessage, OrbitLoader } from '../components/ui'
 import type { PlanResult } from '../types'
 
-interface UserBubble {
+interface Bubble {
   id: number
+  role: 'user' | 'note'
   text: string
+  afterPlan?: boolean // 規則回覆與其提問顯示在規劃卡片下方，不用捲回上面找
+  confirm?: boolean // D-058：抵達確認卡，等使用者按「確認已完成」或「還沒」
 }
+
+// D-057、D-058：這些回覆由規則程式產生，顯示為對話訊息，不取代目前的規劃卡片
+const SIDE_STATUSES = ['queue_answer', 'arrival_confirm']
 
 // D-049：介面示範用範例問題(不含病人個資、診斷、醫囑代碼)
 const EXAMPLE_PROMPTS = [
@@ -24,10 +31,9 @@ export function ChatPage() {
   const { api, plan, setPlan, staticData, setStationId } = useApp()
   const [text, setText] = useState('')
   const [lastPrompt, setLastPrompt] = useState('')
-  const [messages, setMessages] = useState<UserBubble[]>([])
-  const [supplement, setSupplement] = useState('')
+  const [messages, setMessages] = useState<Bubble[]>([])
+  const [placeholder, setPlaceholder] = useState(() => pickPlaceholder())
   const [hint, setHint] = useState('')
-  const [supplementHint, setSupplementHint] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -36,7 +42,16 @@ export function ChatPage() {
     setError('')
     try {
       const { visit_id } = await api.createVisit()
-      setPlan(await action(visit_id))
+      const result = await action(visit_id)
+      if (SIDE_STATUSES.includes(result.status)) {
+        setMessages((prev) => [
+          ...prev.map((m, i) => (i === prev.length - 1 && m.role === 'user' ? { ...m, afterPlan: true } : m)),
+          { id: prev.length + 1, role: 'note', text: result.message ?? '', afterPlan: true, confirm: result.status === 'arrival_confirm' },
+        ])
+      } else {
+        setMessages((prev) => prev.map((m) => (m.afterPlan ? { ...m, afterPlan: false } : m)))
+        setPlan(result)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : '送出失敗')
     } finally {
@@ -52,8 +67,9 @@ export function ChatPage() {
     }
     setHint('')
     setLastPrompt(query)
-    setMessages((prev) => [...prev, { id: prev.length + 1, text: query }])
+    setMessages((prev) => [...prev, { id: prev.length + 1, role: 'user', text: query }])
     setText('')
+    setPlaceholder(pickPlaceholder())
     void run((vid) => api.plan(vid, query))
   }
 
@@ -72,16 +88,47 @@ export function ChatPage() {
     void run((vid) => api.plan(vid, query, start))
   }
 
-  function submitSupplement() {
-    const extra = supplement.trim()
-    if (!extra) {
-      setSupplementHint('請先輸入補充需求再重新規劃。')
-      return
-    }
-    setSupplementHint('')
-    setMessages((prev) => [...prev, { id: prev.length + 1, text: `補充：${extra}` }])
-    setSupplement('')
-    void run((vid) => api.replan(vid, extra))
+  function renderBubble(m: Bubble) {
+    return (
+      m.role === 'user' ? (
+            <div key={m.id} className="bubble-row bubble-row-user bubble-enter">
+              <div className="bubble bubble-user">{m.text}</div>
+            </div>
+          ) : (
+            <div key={m.id} className="bubble-row bubble-row-ai bubble-enter">
+              <div className="bubble bubble-ai">
+                <p>{m.text}</p>
+                {m.confirm && (
+                  <div className="arrival-actions">
+                    <button type="button" className="btn-filled" disabled={busy} onClick={submitComplete}>
+                      確認已完成
+                    </button>
+                    <button type="button" className="btn-tinted" onClick={dismissConfirm}>
+                      還沒
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+    )
+  }
+
+  function dismissConfirm() {
+    setMessages((prev) => prev.filter((m) => !m.confirm))
+  }
+
+  function submitComplete() {
+    dismissConfirm()
+    void run((vid) => api.complete(vid))
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // D-059：Enter 送出；Shift+Enter 換行；輸入法組字中(選字)的 Enter 不送出
+    if (e.key !== 'Enter' || e.shiftKey) return
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    e.preventDefault()
+    submitText()
   }
 
   return (
@@ -129,11 +176,7 @@ export function ChatPage() {
           </section>
         )}
 
-        {messages.map((m) => (
-          <div key={m.id} className="bubble-row bubble-row-user bubble-enter">
-            <div className="bubble bubble-user">{m.text}</div>
-          </div>
-        ))}
+        {messages.filter((m) => !m.afterPlan).map(renderBubble)}
 
         {busy && (
           <div className="bubble-row bubble-row-ai bubble-enter">
@@ -149,7 +192,11 @@ export function ChatPage() {
           <StartSelector label="目前所在站點" message={plan.message} onConfirm={(node) => submitText(node)} />
         )}
 
-        {plan && <PlanView plan={plan} />}
+        {plan && plan.status !== 'all_done' && <PlanView plan={plan} />}
+
+        {plan?.status === 'all_done' && (
+          <InlineMessage tone="success">{plan.message ?? '今日行程已全部完成'}</InlineMessage>
+        )}
 
         {plan?.show_help_button && (
           <div role="alert" className="chat-help-callout">
@@ -158,30 +205,14 @@ export function ChatPage() {
           </div>
         )}
 
-        {plan && plan.status !== 'needs_start_selection' && (
-          <div className="supplement stagger-card">
-            <div>
-              <label htmlFor="supplement">補充需求</label>
-              <input
-                id="supplement"
-                value={supplement}
-                onChange={(e) => {
-                  setSupplement(e.target.value)
-                  if (supplementHint) setSupplementHint('')
-                }}
-                placeholder="例如：想先去洗手間"
-              />
-            </div>
-            <div>
-              <button type="button" className="btn-tinted" disabled={busy} onClick={submitSupplement}>
-                補充並重新規劃
-              </button>
-              {supplementHint && (
-                <p role="status" className="composer-hint">
-                  {supplementHint}
-                </p>
-              )}
-            </div>
+        {messages.filter((m) => m.afterPlan).map(renderBubble)}
+
+        {plan?.status === 'published' && (
+          <div className="arrival-bar stagger-card">
+            <button type="button" className="btn-filled btn-shimmer arrival-btn" disabled={busy} onClick={submitComplete}>
+              <Icon name="mapPin" size={16} />
+              <span>我已抵達，完成這一站</span>
+            </button>
           </div>
         )}
       </div>
@@ -200,7 +231,8 @@ export function ChatPage() {
               setText(e.target.value)
               if (hint) setHint('')
             }}
-            placeholder="例如：看診後想抽血"
+            placeholder={placeholder}
+            onKeyDown={onKeyDown}
           />
           <button
             type="button"
