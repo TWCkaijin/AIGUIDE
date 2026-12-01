@@ -22,6 +22,9 @@ class MemoryStore:
     def list(self, collection: str) -> list[dict]:
         return [copy.deepcopy(d) for _, d in sorted(self._docs.get(collection, {}).items())]
 
+    def list_with_ids(self, collection: str) -> list[tuple[str, dict]]:
+        return [(i, copy.deepcopy(d)) for i, d in sorted(self._docs.get(collection, {}).items())]
+
 
 class FirestoreStore:
     def __init__(self, client=None):
@@ -43,3 +46,6 @@ class FirestoreStore:
 
     def list(self, collection: str) -> list[dict]:
         return [s.to_dict() for s in self._db.collection(collection).order_by("__name__").stream()]
+
+    def list_with_ids(self, collection: str) -> list[tuple[str, dict]]:
+        return [(s.id, s.to_dict()) for s in self._db.collection(collection).order_by("__name__").stream()]

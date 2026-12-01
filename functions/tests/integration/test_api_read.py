@@ -55,7 +55,7 @@ def test_tc_read_02_me_done(env, mock_ids):
 
 def test_tc_read_03_me_auth(env, mock_ids):
     assert env.client.get("/api/me").status_code == 401
-    assert env.client.get("/api/me", headers=env.staff("STAFF-NS-01")).status_code == 403
+    assert env.client.get("/api/me", headers=env.staff("E30572")).status_code == 403
 
 
 def test_tc_read_04_static(env, mock_ids):
@@ -66,7 +66,7 @@ def test_tc_read_04_static(env, mock_ids):
     assert node["name"] == "掛號報到櫃檯" and node["floor"] == "1F" and node["kind"] == "station"
     assert body["edges"] and body["stations"] and body["service_desks"] and body["landmarks"] and body["steps"]
     assert env.client.get("/api/static").status_code == 401
-    assert env.client.get("/api/static", headers=env.staff("STAFF-NS-01")).status_code == 200
+    assert env.client.get("/api/static", headers=env.staff("E30572")).status_code == 200
 
 
 def test_tc_read_05_estimates_tagged(make_env, mock_ids):
@@ -135,17 +135,17 @@ def test_tc_read_09_queue_missing(env, tmp_path, mock_ids):
 
 
 def test_tc_read_10_demo_examples(env):
-    r = env.client.get("/api/staff/demo-examples", headers=env.staff("STAFF-ADMIN-01"))
+    r = env.client.get("/api/staff/demo-examples", headers=env.staff("E10231"))
     assert r.status_code == 200
     ex = r.get_json()["examples"]
     assert [e["value"] for e in ex] == ["rules", "agent", "both"]
     assert all(e["label"] == "範例" for e in ex)
-    assert env.client.get("/api/staff/demo-examples", headers=env.staff("STAFF-DEPT-LAB")).status_code == 403
+    assert env.client.get("/api/staff/demo-examples", headers=env.staff("E20884")).status_code == 403
 
 
 def test_tc_read_11_requests(env):
-    dept = env.staff("STAFF-DEPT-LAB")
-    admin = env.staff("STAFF-ADMIN-01")
+    dept = env.staff("E20884")
+    admin = env.staff("E10231")
     r = env.client.post("/api/staff/settings-changes", headers=admin, json={"changes": {"checker_mode": "both"}})
     assert r.status_code == 201
     body = env.client.get("/api/staff/requests", headers=admin).get_json()
@@ -156,7 +156,7 @@ def test_tc_read_11_requests(env):
 
 
 def test_tc_read_12_proxy_patient_name(env, mock_ids):
-    desk = env.staff("STAFF-SD-01")
+    desk = env.staff("E30619")
     vid = f"VISIT-{mock_ids['黃宜蓁']}"
     r = env.client.post(f"/api/visits/{vid}/proxy-plan", headers=desk,
                         json={"text": "看診後領藥", "start_node": START})

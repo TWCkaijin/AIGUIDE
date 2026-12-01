@@ -75,7 +75,7 @@ function AdminLogin() {
               label="帳號代號"
               value={accountId}
               onChange={setAccountId}
-              hint="例如：STAFF-NS-01"
+              hint="例如：E30572"
             />
             <FloatingField
               id="staff-code"

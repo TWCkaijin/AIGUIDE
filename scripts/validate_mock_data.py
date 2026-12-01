@@ -103,7 +103,7 @@ def main(d: Path) -> list[str]:
     if any(state.get(s) is None and cyclic(s) for s in steps):
         errs.append("流程依賴表有循環")
 
-    pat = re.compile(pt["id_format"]["pattern"])
+    pat = re.compile(r"^MOCK-[A-Z0-9]{6}$")  # D-001 第 4 項；D-060 起資料檔不再帶格式說明
     ids = set()
     for p in pt["patients"]:
         fields = {k for k in p if not k.startswith("_") and k != "mock_id"}

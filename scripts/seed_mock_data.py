@@ -21,7 +21,7 @@ def main():
         sys.exit("用法：seed_mock_data.py <firebase 專案 ID>")
     firebase_admin.initialize_app(options={"projectId": sys.argv[1]})
     n = export_to_store(ROOT / "mock_data_draft", FirestoreStore())
-    print(f"已上傳 {n} 個檔案到 {sys.argv[1]} 的 mock_data")
+    print(f"已上傳 {n} 個檔案到 {sys.argv[1]} 的 Firestore")
 
 
 main()

@@ -62,7 +62,7 @@ def test_tc_api_09_other_patients_visit(env, mock_ids):
 
 
 def test_tc_api_10_proxy_plan(env, mock_ids):
-    desk, patient = env.staff("STAFF-SD-01"), env.patient("黃宜蓁", mock_ids)
+    desk, patient = env.staff("E30619"), env.patient("黃宜蓁", mock_ids)
     vid = f"VISIT-{mock_ids['黃宜蓁']}"
     for blank in ("", "  "):
         r = env.client.post(f"/api/visits/{vid}/proxy-plan", headers=desk,
@@ -75,7 +75,7 @@ def test_tc_api_10_proxy_plan(env, mock_ids):
     mine = env.client.get(f"/api/visits/{vid}", headers=patient)
     assert mine.status_code == 200 and mine.get_json()["today_text"] == "看診後領藥"
     # 非服務台角色不能代填
-    nurse = env.staff("STAFF-NS-01")
+    nurse = env.staff("E30572")
     r = env.client.post(f"/api/visits/{vid}/proxy-plan", headers=nurse, json={"text": "抽血", "start_node": START})
     assert r.status_code == 403
 
@@ -109,9 +109,9 @@ def test_tc_api_12_out_of_scope_supplement(env, mock_ids):
 
 
 def _set_checker_mode(env, mode):
-    rid = env.client.post("/api/staff/settings-changes", headers=env.staff("STAFF-ADMIN-01"),
+    rid = env.client.post("/api/staff/settings-changes", headers=env.staff("E10231"),
                           json={"changes": {"checker_mode": mode}}).get_json()["request_id"]
-    r = env.client.post(f"/api/staff/requests/{rid}/approve", headers=env.staff("STAFF-ADMIN-02"))
+    r = env.client.post(f"/api/staff/requests/{rid}/approve", headers=env.staff("E10458"))
     assert r.status_code == 200
 
 

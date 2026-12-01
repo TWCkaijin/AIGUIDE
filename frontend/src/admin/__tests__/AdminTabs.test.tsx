@@ -28,7 +28,7 @@ describe('後台分頁', () => {
     const api = makeApi({ staffLogin: vi.fn().mockResolvedValue({ token: 'c', role: 'nursing_station', tabs: ['求助通報'], department: null }) })
     const { exchangeToken } = renderWithApp(<AdminApp />, { session: null, api })
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('帳號代號'), 'STAFF-NS-01')
+    await user.type(await screen.findByLabelText('帳號代號'), 'E30572')
     await user.type(screen.getByLabelText('驗證碼'), 'code')
     await user.click(screen.getByRole('button', { name: '登入' }))
     await waitFor(() => expect(exchangeToken).toHaveBeenCalledWith('c'))
@@ -77,7 +77,7 @@ describe('後台分頁', () => {
   it('TC-UI-24 審核分頁：核准；駁回需理由', async () => {
     const requests = {
       active: { data_version: 'v1', settings_version: 's1' },
-      requests: [{ id: 'CR-1', kind: 'data', submitter: 'STAFF-DEPT-LAB', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [{ action: 'submitted', by: 'STAFF-DEPT-LAB' }] }],
+      requests: [{ id: 'CR-1', kind: 'data', submitter: 'E20884', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [{ action: 'submitted', by: 'E20884' }] }],
     }
     const { api } = renderWithApp(<AdminApp />, {
       session: staffSession('nursing_admin', ALL),
@@ -100,7 +100,7 @@ describe('後台分頁', () => {
       active: { data_version: 'v1', settings_version: 's1' },
       requests: [
         { id: 'CR-1', kind: 'data', submitter: 'STAFF-X', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [] },
-        { id: 'CR-2', kind: 'data', submitter: 'STAFF-DEPT-LAB', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [] },
+        { id: 'CR-2', kind: 'data', submitter: 'E20884', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [] },
       ],
     }
     renderWithApp(<AdminApp />, { session: staffSession('nursing_admin', ALL), api: makeApi({ requests: vi.fn().mockResolvedValue(requests) }) })
