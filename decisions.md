@@ -759,3 +759,14 @@
 - **決定**：`default_sdk` 建立 Anthropic 客戶端時，明確傳入以 `certifi` 憑證包建立的 `ssl` 設定，不使用 SDK 預設的 `truststore`(作業系統憑證庫)。
 - **原因(實測)**：在 macOS 上用 Firebase Functions Emulator 執行真實 AI 呼叫時，Python 工作行程在 `truststore` 驗證憑證時發生 Segmentation fault，整個 worker 結束，前端收到 500(`ECONNRESET`)。直接用 Flask 測試客戶端呼叫則不會發生；雲端環境(Linux)不受影響。
 - **已知限制**：公司或學校網路若在 HTTPS 中插入自簽憑證(內容檢查代理)，`certifi` 不認得該憑證，呼叫會失敗；原型不處理，需要時另做決定。
+
+---
+
+## D-047 在輸出格式的 explanation 欄位說明「只能提到下一站與路線經過的地點」
+
+- **對應**：D-021、D-022、D-044；FR-21；TC-PROP-N3；tasks.md 10.2
+- **日期**：2026-12-01
+- **問題(實測)**：用真實 Claude 跑 5 個情境，有 2 次連續 4 次被 R-GUARD 擋下，原因都是 `not.station_name_outside_route`(說明提到路線以外的站名，如「報告等候區」「抽血站」)，最後轉服務台。AI 只收到規格原文提示詞與輸入資料，沒有任何地方告訴它這條守門規則。
+- **決定**：使用者選擇「在輸出格式欄位加說明」(2026-12-01)。只在 `PLAN_OUTPUT_SCHEMA` 的 `explanation` 欄位加上 `description`，寫明說明只能提到下一站與路線經過的地點名稱，不得提到其他站名。
+- **不變**：規格原文提示詞(P4 逐字)、R-GUARD 規則與 TC-PROP-N3、重試次數(D-011)都不動。
+- **已知限制**：這只是讓 AI 事先知道規則，不保證遵守；R-GUARD 照常把關，仍可能因此轉服務台。若真實測試後轉服務台的比例仍高，需另行決定(例如重試時回饋原因，或調整規則)。

@@ -48,7 +48,13 @@ PLAN_OUTPUT_SCHEMA: dict = {
     "properties": {
         "next_station_id": {"type": "string"},
         "route_node_ids": {"type": "array", "items": {"type": "string"}},
-        "explanation": {"type": "string"},
+        "explanation": {
+            "type": "string",
+            "description": (  # D-047：讓 AI 事先知道 R-GUARD 的 TC-PROP-N3，避免被擋下
+                "給使用者看的簡短說明。只能提到被選中的下一站與 route_node_ids 路線經過的地點名稱，"
+                "不得提到其他站點或地點的名稱(例如之後才會去的站)。"
+            ),
+        },
         "walk_minutes_estimate": _NULLABLE_NUMBER,
         "total_minutes_estimate": _NULLABLE_NUMBER,
         "out_of_scope": {"type": "boolean"},

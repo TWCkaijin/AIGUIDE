@@ -410,6 +410,7 @@
 | TC-AICALL-07 | 差一點 | 連線失敗、金鑰錯誤、被限流 | 不重試，直接轉服務台備援 | D-044、AC-NFR01.3 |
 | TC-AICALL-08 | 一般 | 真實 API 煙霧測試 | 回傳可被 R-GUARD 解析的輸出(沒有金鑰時略過) | tasks.md 階段 7 |
 | TC-AICALL-09 | 邊界(環境) | 建立呼叫 Claude 的客戶端 | 使用 `certifi` 憑證包建立的 `ssl` 設定(不是 `truststore`)，並傳給 SDK 的 `http_client`，避免 macOS 本機 Emulator 的 Segmentation fault | D-046 |
+| TC-AICALL-10 | 一般 | 檢查送給 Claude 的輸出格式 | `explanation` 欄位有 `description`，寫明只能提到下一站與路線經過的地點；Schema 其他欄位與 `additionalProperties: false` 不變 | D-047、TC-PROP-N3 |
 | TC-AGENT-01 | 一般 | Agent 檢查者判定通過 | 回傳通過 | AC-03.5 |
 | TC-AGENT-02 | 一般 | 請求內容 | 含規劃輸出、流程依賴表、醫囑代碼、已完成步驟；不含病人姓名 | D-044、FR-22 |
 | TC-AGENT-03 | 差一點 | 回應無法解讀、被拒絕或被截斷 | 視為拿不到檢查結果 | D-039 |
@@ -579,13 +580,13 @@
 | 區塊 | 案例數 |
 |---|---|
 | 範例情境 | 1 |
-| 規則案例(2.1～2.26) | 218 |
+| 規則案例(2.1～2.26) | 219 |
 | 資料缺漏 | 10 |
 | 資料異常 | 5 |
 | AI 失敗 | 9 |
 | 使用者不採用 AI 內容 | 8 |
 | AI 內容性質 | 18 |
-| **合計** | **269** |
+| **合計** | **270** |
 
 ## 9. 待確認事項
 
