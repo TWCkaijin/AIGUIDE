@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
+import { FloorPlan } from '../components/FloorPlan'
 import { SkeletonCard } from '../components/ui'
 
 export function MapPage() {
@@ -22,6 +23,8 @@ export function MapPage() {
     plan?.status === 'published' && plan.next_station
       ? d.stations.find((s) => s.id === plan.next_station!.id)?.node_id ?? null
       : null
+
+  const routeNodeIds = plan?.status === 'published' ? (plan.route_node_ids ?? []) : []
 
   const visibleFloors = selectedFloor === 'all' ? d.floors : d.floors.filter((f) => f.id === selectedFloor)
   const visibleNodeIds = new Set(
@@ -81,7 +84,24 @@ export function MapPage() {
       {visibleFloors.map((f) => {
         const floorNodes = d.nodes.filter((n) => n.floor === f.id)
         return (
-          <section key={f.id} aria-label={f.name} className="floor-card">
+          <div key={f.id}>
+            <figure className="floor-card floor-plan-card">
+              <figcaption className="floor-plan-caption">
+                <span>{f.name}平面圖</span>
+                <span className="pill pill-neutral">示意圖，非實際比例</span>
+              </figcaption>
+              <FloorPlan
+                data={d}
+                floorId={f.id}
+                currentNodeId={currentNodeId}
+                destNodeId={destNodeId}
+                routeNodeIds={routeNodeIds}
+              />
+              <p className="floor-plan-legend" aria-hidden="true">
+                ● 路口　■ 站點　◆ 地標　▲ 電梯／樓梯　虛線＝無法使用輪椅或暫停開放
+              </p>
+            </figure>
+          <section aria-label={f.name} className="floor-card">
             <div className="floor-card-header">
               <h2 className="floor-card-title">
                 <Icon name="layers" size={18} />
@@ -118,6 +138,7 @@ export function MapPage() {
               })}
             </ul>
           </section>
+          </div>
         )
       })}
 

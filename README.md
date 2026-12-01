@@ -9,7 +9,7 @@
 | `AI-specification.md` | 原始規格(不得修改) |
 | `requirements.md` / `design.md` | 需求與設計 |
 | `decisions.md` | 所有數值、名單、規則的決定(D-xxx) |
-| `test-cases.md` | 262 個測試案例(規則案例 211) |
+| `test-cases.md` | 268 個測試案例(規則案例 217) |
 | `tasks.md` / `DEVLOG.md` | 任務進度與開發日誌 |
 | `ui-design.md` / `AGENTS.md` | 介面設計規則 |
 | `CLAUDE.md` | 本專案工作規則 |
@@ -105,7 +105,7 @@ venv/bin/python -m pytest -k TC_EX_01 -q          # 依名稱挑案例
 
 ```bash
 cd frontend
-npm test            # Vitest + Testing Library + axe-core，預期 50 passed
+npm test            # Vitest + Testing Library + axe-core，預期 57 passed
 npm run build       # TypeScript 型別檢查 + 建置，須無錯誤
 npm run lint        # oxlint，目前有 2 個 warning
 ```
