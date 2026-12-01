@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../AppContext'
+import { withMinutes } from '../format'
 import { Icon } from '../components/Icon'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
 import type { Estimate, Me } from '../types'
@@ -13,7 +14,7 @@ function TimeRow({ id, label, value }: { id: string; label: string; value: Estim
         <span>{label}</span>
       </dt>
       <dd>
-        <span>{value.text}</span>
+        <span>{withMinutes(value.text)}</span>
         {value.tag && <small className="tag">{value.tag}</small>}
       </dd>
     </div>
@@ -124,7 +125,7 @@ export function ItineraryPage() {
               <span>到站後預計要等多久</span>
             </dt>
             <dd>
-              <span>{published.queue!.wait_text}</span>
+              <span>{withMinutes(published.queue!.wait_text)}</span>
               <small className="tag">{published.queue!.source_label}</small>
             </dd>
           </div>

@@ -9,7 +9,7 @@
 | `AI-specification.md` | 原始規格(不得修改) |
 | `requirements.md` / `design.md` | 需求與設計 |
 | `decisions.md` | 所有數值、名單、規則的決定(D-xxx) |
-| `test-cases.md` | 270 個測試案例(規則案例 219) |
+| `test-cases.md` | 274 個測試案例(規則案例 223) |
 | `tasks.md` / `DEVLOG.md` | 任務進度與開發日誌 |
 | `ui-design.md` / `AGENTS.md` | 介面設計規則 |
 | `CLAUDE.md` | 本專案工作規則 |

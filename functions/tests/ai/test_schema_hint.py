@@ -11,3 +11,33 @@ def test_tc_aicall_10_schema_otherwise_unchanged():
     assert PLAN_OUTPUT_SCHEMA["additionalProperties"] is False
     assert PLAN_OUTPUT_SCHEMA["properties"]["explanation"]["type"] == "string"
     assert set(PLAN_OUTPUT_SCHEMA["required"]) == set(PLAN_OUTPUT_SCHEMA["properties"])
+
+
+def _desc(field):
+    p = PLAN_OUTPUT_SCHEMA["properties"][field]
+    return p.get("description", "")
+
+
+def test_tc_aicall_11_time_hints():
+    """D-048：說明不寫時間；時間欄位寫明單位與路段長度的意思；不得規定步行速度。"""
+    import re
+
+    ex = _desc("explanation")
+    assert "時間" in ex and "分鐘" in ex and "walk_minutes_estimate" in ex
+    for f in ("walk_minutes_estimate", "total_minutes_estimate"):
+        d = _desc(f)
+        assert "分鐘" in d and "不是公尺" in d
+    walk = _desc("walk_minutes_estimate")
+    assert "edges" in walk and "公尺" in walk
+    assert not re.search(r"每分鐘|公尺/分|m/min|\d+\s*公尺\s*[/每]", walk + _desc("total_minutes_estimate"))
+
+
+def test_tc_aicall_12_edges_still_sent_with_length():
+    """D-048：路段長度確實有送給 AI(欄位順序不變)。"""
+    import json
+    from rules.plan_pipeline import PlanInput
+
+    inp = PlanInput(patient={}, today_text="x", candidates=("A",), current_node="N1",
+                    floor_map={"nodes": {"N1": "甲"}, "edges": [["N1", "N2", 20, True, True]]})
+    edge = json.loads(inp.to_json())["floor_map"]["edges"][0]
+    assert edge == ["N1", "N2", 20, True, True]

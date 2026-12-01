@@ -8,6 +8,21 @@ import { renderWithApp } from '../../test/render'
 const NONE = { text: '暫無估計', tag: null }
 
 describe('今日行程頁', () => {
+  it('TC-UI-38 時間數字補「分鐘」；叫號不加單位', async () => {
+    renderWithApp(<ItineraryPage />, { plan: PUBLISHED })
+    await screen.findAllByText(TAG)
+    expect(screen.getByTestId('walk')).toHaveTextContent('3 分鐘')
+    expect(screen.getByTestId('total')).toHaveTextContent('20 分鐘')
+    expect(screen.getByText('12 分鐘')).toBeInTheDocument()
+    expect(screen.getByText('C035')).toBeInTheDocument()
+  })
+
+  it('TC-UI-39 「暫無估計」不加單位', async () => {
+    renderWithApp(<ItineraryPage />, { plan: { ...PUBLISHED, walk_estimate: NONE, total_estimate: NONE } })
+    expect(await screen.findAllByText('暫無估計')).toHaveLength(2)
+    expect(screen.queryByText('暫無估計 分鐘')).toBeNull()
+  })
+
   it('TC-UI-12 (a)(d) 有值：各附「AI 估計（原型示意）」', async () => {
     renderWithApp(<ItineraryPage />, { plan: PUBLISHED })
     expect(await screen.findAllByText(TAG)).toHaveLength(2)

@@ -40,7 +40,16 @@ class PlannerClient(Protocol):
     def plan(self, plan_input: PlanInput, *, timeout_seconds: float, max_tokens: int) -> AiPlanResponse: ...
 
 
-_NULLABLE_NUMBER = {"anyOf": [{"type": "number"}, {"type": "null"}]}
+def _nullable_number(description: str) -> dict:
+    return {"anyOf": [{"type": "number"}, {"type": "null"}], "description": description}
+
+
+# D-048：說明單位與輸入資料的欄位意思；不規定步行速度(規格與決策沒有這個數字)
+_WALK_MINUTES = _nullable_number(
+    "走到下一站大約需要幾分鐘；單位是分鐘，不是公尺。輸入的 floor_map.edges 每一列依序是 "
+    "[起點節點, 終點節點, 路段長度(公尺), 是否可無障礙, 是否開放]；請依所選路線各路段的長度(公尺)加總，"
+    "再換算成分鐘。無法估計就填 null。")
+_TOTAL_MINUTES = _nullable_number("整趟就醫預計多久完成；單位是分鐘，不是公尺。無法估計就填 null。")
 
 # 結構化輸出的 JSON Schema(design.md 第 4 節)：欄位必須與 R-GUARD 的 PLAN_FIELDS 完全一致
 PLAN_OUTPUT_SCHEMA: dict = {
@@ -53,10 +62,11 @@ PLAN_OUTPUT_SCHEMA: dict = {
             "description": (  # D-047：讓 AI 事先知道 R-GUARD 的 TC-PROP-N3，避免被擋下
                 "給使用者看的簡短說明。只能提到被選中的下一站與 route_node_ids 路線經過的地點名稱，"
                 "不得提到其他站點或地點的名稱(例如之後才會去的站)。"
+                "也不要寫任何時間或分鐘數；時間只放在 walk_minutes_estimate 與 total_minutes_estimate 欄位。"
             ),
         },
-        "walk_minutes_estimate": _NULLABLE_NUMBER,
-        "total_minutes_estimate": _NULLABLE_NUMBER,
+        "walk_minutes_estimate": _WALK_MINUTES,
+        "total_minutes_estimate": _TOTAL_MINUTES,
         "out_of_scope": {"type": "boolean"},
         "suggest_help": {"type": "boolean"},
     },

@@ -1,4 +1,5 @@
 import { useApp } from '../AppContext'
+import { withMinutes } from '../format'
 import type { PlanResult } from '../types'
 import { Icon } from './Icon'
 import { EmptyState, SkeletonCard } from './ui'
@@ -93,7 +94,7 @@ export function PlanView({ plan }: { plan: PlanResult }) {
                   <span>走到下一站需要多久</span>
                 </dt>
                 <dd>
-                  <span>{plan.walk_estimate.text}</span>
+                  <span>{withMinutes(plan.walk_estimate.text)}</span>
                   {plan.walk_estimate.tag && <small className="tag">{plan.walk_estimate.tag}</small>}
                 </dd>
               </div>
@@ -106,7 +107,7 @@ export function PlanView({ plan }: { plan: PlanResult }) {
                     <span>到站後預計要等多久</span>
                   </dt>
                   <dd>
-                    <span>{plan.queue.wait_text}</span>
+                    <span>{withMinutes(plan.queue.wait_text)}</span>
                     <small className="tag">{plan.queue.source_label}</small>
                   </dd>
                 </div>
@@ -129,7 +130,7 @@ export function PlanView({ plan }: { plan: PlanResult }) {
                   <span>整趟就醫預計多久完成</span>
                 </dt>
                 <dd>
-                  <span>{plan.total_estimate.text}</span>
+                  <span>{withMinutes(plan.total_estimate.text)}</span>
                   {plan.total_estimate.tag && <small className="tag">{plan.total_estimate.tag}</small>}
                 </dd>
               </div>
