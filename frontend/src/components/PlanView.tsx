@@ -1,45 +1,177 @@
 import { useApp } from '../AppContext'
 import type { PlanResult } from '../types'
+import { Icon } from './Icon'
+import { EmptyState, SkeletonCard } from './ui'
 
 function RouteList({ ids }: { ids: string[] }) {
   const { staticData } = useApp()
-  if (!staticData) return <p>路線載入中…</p>
+  if (!staticData) return <SkeletonCard rows={2} label="路線載入中" />
+
   // 站點、樓層名稱一律由靜態資料依 id 查出(TC-PROP-M4)
-  const name = (id: string) => staticData.nodes.find((n) => n.id === id)?.name ?? id
+  const findNode = (id: string) => staticData.nodes.find((n) => n.id === id)
+  const floorName = (floorId: string) => staticData.floors.find((f) => f.id === floorId)?.name ?? floorId
+  const findEdge = (a: string, b: string) =>
+    staticData.edges.find((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a))
+
   return (
-    <ol aria-label="路線">
-      {ids.map((id, i) => (
-        <li key={`${id}-${i}`}>{name(id)}</li>
-      ))}
+    <ol aria-label="路線" className="route-timeline">
+      {ids.map((id, i) => {
+        const node = findNode(id)
+        const prevNode = i > 0 ? findNode(ids[i - 1]) : undefined
+        const edge = i > 0 ? findEdge(ids[i - 1], id) : undefined
+        const floorChanged = Boolean(node && prevNode && node.floor !== prevNode.floor)
+        const isStart = i === 0
+        const isEnd = i === ids.length - 1
+
+        return (
+          <li key={`${id}-${i}`} className="route-step">
+            <span
+              className={`route-dot ${isEnd ? 'route-dot-end' : isStart ? 'route-dot-start' : ''}`}
+              aria-hidden="true"
+            >
+              {isEnd && <Icon name="mapPin" size={12} />}
+            </span>
+            <div className="route-step-content">
+              <span className="route-step-name">{node?.name ?? id}</span>
+              {(floorChanged || edge) && (
+                <div className="route-step-tags">
+                  {floorChanged && node && (
+                    <span className="pill pill-accent">
+                      <Icon name="layers" size={12} />
+                      <span>跨樓層（{floorName(node.floor)}）</span>
+                    </span>
+                  )}
+                  {edge && !edge.accessible && (
+                    <span className="pill pill-warning">
+                      <Icon name="accessibility" size={12} />
+                      <span>無法使用輪椅</span>
+                    </span>
+                  )}
+                  {edge && edge.accessible && (
+                    <span className="pill pill-success">
+                      <Icon name="accessibility" size={12} />
+                      <span>無障礙可通行</span>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </li>
+        )
+      })}
     </ol>
   )
 }
 
 export function PlanView({ plan }: { plan: PlanResult }) {
   if (plan.status === 'published' && plan.next_station) {
+    const hasTiming = Boolean(plan.walk_estimate || plan.queue || plan.total_estimate)
     return (
-      <section className="plan">
-        <p>
-          下一站：<strong data-testid="next-station">{plan.next_station.name}</strong>
-        </p>
-        <RouteList ids={plan.route_node_ids ?? []} />
-        <p>
-          <span className="badge">AI 說明</span>
-          {plan.explanation}
-        </p>
+      <section className="plan-card" aria-label="規劃結果">
+        <div className="plan-hero">
+          <p className="plan-hero-kicker">
+            <Icon name="navigation" size={14} />
+            <span>下一站</span>
+          </p>
+          <strong data-testid="next-station" className="plan-next-station">
+            {plan.next_station.name}
+          </strong>
+          {(plan.route_node_ids?.length ?? 0) > 0 && (
+            <>
+              <p className="plan-section-label">建議路線</p>
+              <RouteList ids={plan.route_node_ids ?? []} />
+            </>
+          )}
+        </div>
+
+        {hasTiming && (
+          <dl className="grouped-dl">
+            {plan.walk_estimate && (
+              <div>
+                <dt>
+                  <Icon name="clock" size={16} />
+                  <span>走到下一站需要多久</span>
+                </dt>
+                <dd>
+                  <span>{plan.walk_estimate.text}</span>
+                  {plan.walk_estimate.tag && <small className="tag">{plan.walk_estimate.tag}</small>}
+                </dd>
+              </div>
+            )}
+            {plan.queue && (
+              <>
+                <div>
+                  <dt>
+                    <Icon name="clock" size={16} />
+                    <span>到站後預計要等多久</span>
+                  </dt>
+                  <dd>
+                    <span>{plan.queue.wait_text}</span>
+                    <small className="tag">{plan.queue.source_label}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    <Icon name="ticket" size={16} />
+                    <span>目前叫到幾號</span>
+                  </dt>
+                  <dd>
+                    <span>{plan.queue.number_text}</span>
+                    <small className="tag">{plan.queue.source_label}</small>
+                  </dd>
+                </div>
+              </>
+            )}
+            {plan.total_estimate && (
+              <div>
+                <dt>
+                  <Icon name="clock" size={16} />
+                  <span>整趟就醫預計多久完成</span>
+                </dt>
+                <dd>
+                  <span>{plan.total_estimate.text}</span>
+                  {plan.total_estimate.tag && <small className="tag">{plan.total_estimate.tag}</small>}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        {plan.explanation && (
+          <div className="bubble-row bubble-row-ai">
+            <div className="bubble bubble-ai">{plan.explanation}</div>
+            <div className="bubble-meta">
+              <span className="badge">
+                <Icon name="sparkle" size={12} />
+                <span>AI 說明</span>
+              </span>
+            </div>
+          </div>
+        )}
       </section>
     )
   }
+
   if (plan.fallback) {
     return (
-      <section className="plan fallback">
-        <p>{plan.fallback.text}</p>
-        <RouteList ids={plan.fallback.route_node_ids} />
+      <section className="plan-fallback-card" aria-label="服務台引導">
+        <div className="plan-fallback-head">
+          <Icon name="info" size={20} className="plan-fallback-icon" />
+          <p>{plan.fallback.text}</p>
+        </div>
+        {plan.fallback.route_node_ids.length > 0 && <RouteList ids={plan.fallback.route_node_ids} />}
       </section>
     )
   }
+
   if (plan.status === 'no_candidates') {
-    return <p>目前沒有需要前往的下一站；若有疑問，請向服務台詢問。</p>
+    return (
+      <EmptyState
+        icon="info"
+        description="目前沒有需要前往的下一站；若有疑問，請向服務台詢問。"
+      />
+    )
   }
+
   return null
 }

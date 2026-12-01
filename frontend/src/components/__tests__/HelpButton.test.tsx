@@ -23,6 +23,18 @@ describe('HelpButton', () => {
     expect(screen.queryByText(/已通報護理站與服務台/)).toBeNull()
     expect(api).toBeTruthy()
   })
+
+  it('求助回覆橫幅可關閉，關閉後再按求助仍會重新顯示', async () => {
+    const { api } = renderWithApp(<HelpButton />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '我需要求助' }))
+    expect(await screen.findByText(/已通報護理站與服務台/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '關閉' }))
+    expect(screen.queryByText(/已通報護理站與服務台/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: '我需要求助' }))
+    expect(await screen.findByText(/已通報護理站與服務台/)).toBeInTheDocument()
+    expect(api.help).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('HelpButton 地標引導(ui-design.md Q5)', () => {

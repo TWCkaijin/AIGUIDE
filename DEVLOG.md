@@ -318,3 +318,11 @@
 - **事故**：macOS 檔名不分大小寫，`e3f4dba` 新增的 `DESIGN.md`(介面設計草稿)覆蓋了原本的 `design.md`(324 行系統設計)。之後兩次 commit 又在被覆蓋的檔案上修改。
 - **修復**：從 `780fa15` 取回原 `design.md`(已含 D-045 的 API 表)，並補回 Q5 的求助回覆 `landmark` 說明；介面設計文件改名為 `ui-design.md`，同步更新 AGENTS.md、README、test-cases.md 與前端註解中的引用。
 - 新增 `ui-design.md` 第 10 節「改版規格 v2：原生 iOS App 感」(使用者回報畫面沒有設計感)；分工：agy(Gemini 4 Neon)寫前端，Claude 審查與測試。
+
+## 2026-12-01 — 介面改版 v2(原生 iOS App 感)
+
+- 起因：使用者回報畫面沒有設計感、沒有 App 感。先改文件(`ui-design.md` 第 10 節)，再由 agy 的 Gemini 4 Neon(high)實作、Claude 審查。
+- 過程：neon 前兩次沒有動手(`--mode auto` 此帳號不可用；第二次只回摘要就結束)。第三次改成一次性任務，才修改 20 個檔案(新增 `Icon.tsx`、`ui.tsx`；重寫 `index.css`、病人端 6 頁、後台 7 分頁、版面與求助按鈕)。neon 無法執行 npm，所有測試由 Claude 執行。
+- 檢查：`npm test` 51 通過(新增求助橫幅關閉鈕測試，未改既有測試)；`npm run build` 通過；`npm run lint` 2 個既有 warning。瀏覽器(Emulator)看過：登入、AI 對話、今日行程、醫院地圖、使用者資訊(暗色與亮色)、求助橫幅(含關閉鈕)、後台登入與部門資訊。
+- 已處理：求助橫幅有關閉鈕。
+- **未驗證／已知缺口**：AI 規劃結果卡片(需真實 AI，會花錢，沒送出)；就醫導覽資料頁、後台其餘 6 個分頁的實際外觀；字級 200% 與 `prefers-contrast`；手機寬度的後台；地圖頁仍是樓層地點清單，不是繪製的平面圖；登入頁 App 圖示只是「＋」；螢幕閱讀器朗讀。
