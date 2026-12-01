@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:admin": "tsc -b && VITE_APP_MODE=admin vite build --outDir dist-admin --emptyOutDir",
     "test": "vitest run",
     "lint": "oxlint",
     "preview": "vite preview"

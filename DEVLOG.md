@@ -392,3 +392,11 @@
 - 後端：`DEFAULT_START_NODE = "N1_ENTRANCE"`，沒有起點也沒有確認站點時使用；節點不存在才退回「請選擇起點」。TC-API-08 改為預設起點、新增 TC-API-23，TC-API-21 配合調整。
 - 前端：`.composer-pill`；≥1024px 左側導覽列、內容加寬。結果：Python 366 通過(僅本機測試碼造成的 test_tc_auth_07 失敗)；前端 76 通過；build、lint 無新增。瀏覽器看過桌面 1280 寬與手機 375 寬的對話頁，真實 AI 從一樓正門規劃成功。
 - 未做：桌面地圖兩欄版型；平板(481–1023px)維持置中手機版型；桌面後台未動；亮色模式未看。
+
+## 2026-12-01 部署到 aihealthcare-51126(D-055)
+- 後端：`app/mock_remote.py`、`scripts/seed_mock_data.py`，模擬資料存 Firestore `mock_data`；`main.py` 掛 Secret Manager 的 ANTHROPIC_API_KEY、TEST_LOGIN_CODE。測試 TC-DEP-01～03；Python 368 通過、前端 78 通過。
+- 前端：admin 建置模式(`npm run build:admin`)，firebase.json 兩個站台：client `aihealthcare-51126`、admin `aihealthcare-51126-admin`。
+- 部署時 `firebase deploy --force` 刪除了專案中原有的函式 `guide_api`(不在本專案原始碼內)；原 Hosting 站台內容被覆蓋。
+- 線上登入第一次 500：執行用服務帳號缺 `roles/iam.serviceAccountTokenCreator`(簽自訂憑證)，已授權後恢復。
+- WIF：pool `github-pool`、provider `github-provider`(限 TWCkaijin/AIGUIDE)、服務帳號 `github-deployer`；GitHub 變數 WIF_PROVIDER、WIF_SERVICE_ACCOUNT、FIREBASE_API_KEY(公開值)。工作流程 `.github/workflows/deploy.yml`。
+- 線上測試碼是另外產生的隨機 8 碼(不是本機的)，存在 Secret Manager。

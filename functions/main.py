@@ -14,7 +14,7 @@ firebase_admin.initialize_app()
 _app = create_app(store=FirestoreStore(), token_service=FirebaseTokenService())
 
 
-@https_fn.on_request()
+@https_fn.on_request(secrets=["ANTHROPIC_API_KEY", "TEST_LOGIN_CODE"])
 def api(req: https_fn.Request) -> https_fn.Response:
     with _app.request_context(req.environ):
         return _app.full_dispatch_request()

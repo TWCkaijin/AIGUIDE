@@ -633,3 +633,11 @@
 | TC-API-23 | 同上但生效樓層圖沒有 `N1_ENTRANCE` | 退回 `needs_start_selection`，不呼叫 AI |
 | TC-UI-49 | 對話輸入列 | 輸入框與送出鈕在同一個 `.composer-pill` 內；底板無 `border-top` 長方形(以 class 檢查) |
 | TC-UI-50 | 桌面寬度導覽 | 病人端導覽列帶 `data-layout="rail"` 類別機制由 CSS 控制；DOM 仍只有一個 `nav` 名稱「病人端導覽」 |
+
+## 補充：部署(D-055)
+
+| 編號 | 內容 | 預期 |
+|---|---|---|
+| TC-DEP-01 | 本機資料夾不存在、Firestore 集合 `mock_data` 有各檔 | `create_app` 讀回資料，`/api/health` 與登入可用 |
+| TC-DEP-02 | 集合不存在或缺必要檔 | 明確錯誤，不用空資料啟動 |
+| TC-DEP-03 | 建置模式 `admin` 時開啟 `/` | 導向 `/admin`；一般模式維持導向 `/chat` |

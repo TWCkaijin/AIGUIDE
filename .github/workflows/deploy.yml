@@ -1,0 +1,61 @@
+name: Deploy to Firebase
+
+# D-055：推送到 main 時，測試後部署兩個前端站台(client、admin)、後端函式與 Firestore 規則。
+# 以 Workload Identity Federation 登入 GCP，不使用金鑰檔。
+# 模擬資料在 Firestore(scripts/seed_mock_data.py 手動上傳)，祕密在 Secret Manager，CI 不碰。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  FIREBASE_PROJECT: aihealthcare-51126
+  VITE_FIREBASE_PROJECT_ID: aihealthcare-51126
+  VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 前端測試與建置(client、admin)
+        working-directory: frontend
+        run: |
+          npm ci
+          npx vitest run
+          npm run build
+          npm run build:admin
+
+      - name: 後端依賴與測試(沒有 mock_data_draft 時，整合測試會略過)
+        working-directory: functions
+        run: |
+          python -m venv venv
+          venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+          venv/bin/python -m pytest -q
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - name: 部署
+        run: npx --yes firebase-tools@14 deploy --project "$FIREBASE_PROJECT" --non-interactive

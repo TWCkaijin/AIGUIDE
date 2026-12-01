@@ -842,3 +842,17 @@
 - **對應**：ui-design.md 11.6、11.7；apple-hig；tasks.md 11.5
 - **日期**：2026-12-01
 - **決定**(使用者 2026-12-01)：(1) 對話輸入列改為無外框長方形的浮動膠囊(輕陰影、半透明材質、送出鈕內嵌)，參考 Stitch 的輸入框；(2) 病人端在寬度 ≥1024 px 時改為桌面版型：左側導覽列取代底部分頁列，內容區加寬，地圖頁為地圖＋側欄。斷點與尺寸為開發端選擇，不是規格值。
+
+---
+
+## D-055 部署到 Firebase(aihealthcare-51126)與 GitHub Actions 自動部署
+
+- **對應**：D-024(模擬資料不進版控)、D-043、D-049；tasks.md 12
+- **日期**：2026-12-01
+- **決定**(使用者 2026-12-01 指示並選擇)：
+  1. **專案**：Firebase 專案 `aihealthcare-51126`；後端為 Cloud Functions(第 2 代，Python 3.12，`asia-east1`，函式 `api`)。
+  2. **兩個前端**：同一份程式建置兩次，部署到同一專案的兩個 Hosting 站台——病人端 `aihealthcare-51126`(client)、員工後台 `aihealthcare-51126-admin`(admin；建置參數 `VITE_APP_MODE=admin`，根網址直接進 `/admin`)。兩站的 `/api/**` 都轉給同一個後端函式。
+  3. **模擬資料存放**(使用者選「Firestore 存放」)：`mock_data_draft/*.json` 以腳本 `scripts/seed_mock_data.py` 上傳到 Firestore 集合 `mock_data`(文件識別碼=檔名，欄位 `content` 為 JSON 字串)。後端啟動時，若本機資料夾不存在，改由 Firestore 讀回並寫入暫存資料夾，再走原本的載入流程。資料夾本身仍不進版控(D-024 不變)。
+  4. **祕密**：`ANTHROPIC_API_KEY`、`TEST_LOGIN_CODE` 存 Secret Manager，函式以 `secrets=[...]` 掛成環境變數；不寫進程式或 Actions 記錄。
+  5. **自動部署**：GitHub Actions 以 Workload Identity Federation(WIF，免金鑰檔)登入 GCP；推送到 `main` 時部署兩個站台、後端與 Firestore 規則。
+- **取捨**：病人進度仍存在函式執行個體記憶體(既有設計)，多個執行個體間不共享；示範用途可接受，正式使用前需改。

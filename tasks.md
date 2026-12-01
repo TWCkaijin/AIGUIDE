@@ -173,6 +173,14 @@
 - [x] 11.4 後台入口：登入頁互相連結、說明 `/admin` 網址(TC-UI-48)
 - [x] 11.5 預設起點一樓正門(D-053、TC-API-22～23)；對話輸入列改無外框浮動膠囊；桌面版型(D-054、TC-UI-49～50)
 
+## 階段 12：部署(D-055)
+
+- [x] 12.1 後端可由 Firestore 讀取模擬資料(TC-DEP-01～02)；祕密以環境變數掛載
+- [x] 12.2 `scripts/seed_mock_data.py` 上傳模擬資料
+- [x] 12.3 兩個 Hosting 站台(client、admin)；admin 建置模式根網址進 `/admin`(TC-DEP-03)
+- [x] 12.4 實際部署到 aihealthcare-51126 並以線上網址檢查
+- [x] 12.5 WIF 與 GitHub Actions 自動部署
+
 ---
 
 ## 開始前待確認

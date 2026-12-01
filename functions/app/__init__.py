@@ -150,6 +150,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     def state() -> _State:
         if "s" not in holder:
             directory = mock_dir or os.environ.get("MOCK_DATA_DIR") or _ROOT / "mock_data_draft"
+            if not Path(directory).is_dir():  # 正式環境沒有本機資料夾(D-024)：改由 Firestore 讀回(D-055)
+                import tempfile
+                from app.mock_remote import materialize_from_store
+                directory = materialize_from_store(store, Path(tempfile.gettempdir()) / "aiguide_mock_data")
             code = test_code or auth_mock.load_test_code(Path(__file__).resolve().parents[1] / ".secret.local")
             holder["s"] = _State(directory, code, store)
         return holder["s"]
