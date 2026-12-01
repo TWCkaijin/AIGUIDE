@@ -19,6 +19,15 @@ def _need_mock_dir():
         pytest.skip("mock_data_draft/ 不存在或缺 accounts.json(D-037、D-042)")
 
 
+@pytest.fixture(autouse=True)
+def _no_real_api_key(monkeypatch):
+    """整合測試一律視為「沒有金鑰」：不論本機環境變數或 .secret.local 有沒有，結果都一樣，也不會誤打真實 API。"""
+    import app as app_module
+
+    real = app_module._read_secret
+    monkeypatch.setattr(app_module, "_read_secret", lambda name: None if name == "ANTHROPIC_API_KEY" else real(name))
+
+
 @pytest.fixture(scope="session")
 def mock_ids():
     data = json.loads((MOCK_DIR / "patients.json").read_text(encoding="utf-8"))

@@ -305,3 +305,10 @@
 - 結果：Python 350 通過、3 略過；前端 50 通過；`npm run build` 通過。
 - **未驗證**：實際螢幕閱讀器(VoiceOver/NVDA)操作與朗讀順序(只有 axe 與無障礙樹檢查)；真機 Safari；後台各分頁在亮色與 200% 字級下的外觀；高對比模式的實際外觀；有金鑰後的行程頁(含 (a)(d) 標示)外觀。
 - 已知問題：求助回覆訊息會一直停在頂部求助列，換頁後仍在，沒有關閉鈕；200% 字級下頂部列偏高。
+
+## 2026-12-01 — 撰寫 README(測試說明)
+
+- 新增根目錄 `README.md`：環境、第一次設定、金鑰檔、自動測試(後端、前端、Emulator、真實 Claude 呼叫)、手動測試(帳號、情境、操作步驟)、無障礙檢查、常見問題。
+- 前端 `package.json` 補 `npm test`(`vitest run`)，與 README 指令一致。
+- 發現並修正：使用者填入 `ANTHROPIC_API_KEY` 後，`test_agent_mode_without_key_does_not_publish` 失敗(結果隨本機金鑰改變)。`functions/tests/integration/conftest.py` 新增 autouse 夾具，整合測試固定視為沒有金鑰。修正後 Python 350 通過、3 略過；前端測試通過。
+- 未驗證：README 的手動步驟沒有重新走過一遍；有金鑰時的真實 AI 流程(10.2)尚未做。
