@@ -38,8 +38,9 @@ describe('醫院地圖頁', () => {
   it('TC-UI-35 每個樓層一張示意平面圖，有名稱與說明，文字清單仍在', async () => {
     renderWithApp(<MapPage />)
     const plan1 = await screen.findByRole('img', { name: /一樓示意平面圖/ })
-    expect(screen.getByRole('img', { name: /二樓示意平面圖/ })).toBeInTheDocument()
     expect(within(plan1).getByText('測試掛號櫃檯')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: '二樓' })) // D-065：一次只顯示一層
+    expect(await screen.findByRole('img', { name: /二樓示意平面圖/ })).toBeInTheDocument()
     expect(screen.getAllByText('示意圖，非實際比例').length).toBeGreaterThan(0)
     expect(screen.getByRole('list', { name: '路段' })).toBeInTheDocument()
   })
@@ -54,9 +55,10 @@ describe('醫院地圖頁', () => {
     )
     const plan1 = await screen.findByRole('img', { name: /一樓示意平面圖/ })
     expect(within(plan1).getByText('目前位置')).toBeInTheDocument()
-    const plan2 = screen.getByRole('img', { name: /二樓示意平面圖/ })
-    expect(within(plan2).getByText('目的地')).toBeInTheDocument()
     expect(plan1.querySelectorAll('[data-route="true"]').length).toBeGreaterThan(0)
+    await userEvent.setup().click(screen.getByRole('button', { name: '二樓' }))
+    const plan2 = await screen.findByRole('img', { name: /二樓示意平面圖/ })
+    expect(within(plan2).getByText('目的地')).toBeInTheDocument()
   })
 
   it('TC-UI-37 不適合輪椅或暫停開放的路段以虛線與文字標示', async () => {
@@ -137,5 +139,18 @@ describe('醫院地圖 v3', () => {
     const line = plan1.querySelector('[data-testid="route-line-1F"]')
     expect(line?.getAttribute('data-points')).toContain('100,200')
     expect(line?.getAttribute('data-points')).toBe('100,300 100,200 300,200')
+  })
+})
+
+describe('樓層切換(D-065)', () => {
+  it('TC-UI-58 沒有「全部樓層」；預設第一層；一次只顯示一層，文字清單仍列出所有樓層', async () => {
+    renderWithApp(<MapPage />, { api: withLayout() })
+    const group = await screen.findByRole('group', { name: '樓層切換' })
+    expect(within(group).queryByRole('button', { name: '全部樓層' })).toBeNull()
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['一樓', '二樓'])
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(document.querySelectorAll('figure.floor-plan-card')).toHaveLength(1)
+    expect(screen.getAllByRole('region').length).toBeGreaterThan(0) // 文字清單的樓層區塊
   })
 })

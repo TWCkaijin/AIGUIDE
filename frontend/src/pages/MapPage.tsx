@@ -17,7 +17,7 @@ function clampZoom(v: number): number {
 
 export function MapPage() {
   const { staticData: d, stationId, plan } = useApp()
-  const [selectedFloor, setSelectedFloor] = useState<string>('all')
+  const [floorChoice, setSelectedFloor] = useState<string | null>(null) // D-065：沒選過就是第一層
   const [zoom, setZoom] = useState<number>(1)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
@@ -95,9 +95,9 @@ export function MapPage() {
   const handleFocusRoute = useCallback(() => {
     if (!d || !hasRoute) return
     const startNode = d.nodes.find((n) => n.id === routeNodeIds[0])
-    const targetFloor = startNode?.floor ?? d.floors[0]?.id ?? 'all'
+    const targetFloor = startNode?.floor ?? d.floors[0]?.id ?? ''
     setSelectedFloor(targetFloor)
-    if (d.layout && targetFloor !== 'all') {
+    if (d.layout && targetFloor) {
       const floorNodes = new Set(d.nodes.filter((n) => n.floor === targetFloor).map((n) => n.id))
       const floorEdges = d.edges.filter((e) => floorNodes.has(e.from) && floorNodes.has(e.to))
       const seg: string[] = []
@@ -124,7 +124,7 @@ export function MapPage() {
       const step = guideSteps[idx]
       if (!step) return
       setGuideIndex(idx)
-      // 跨樓層步驟自動切到目標樓層(TC-UI-46)；若原本在全部樓層亦切為單一樓層
+      // 跨樓層步驟自動切到目標樓層(TC-UI-46)
       const targetFloor = step.toFloor
       setSelectedFloor(targetFloor)
       if (d.layout) {
@@ -267,20 +267,14 @@ export function MapPage() {
       ? d.stations.find((s) => s.id === plan.next_station!.id)?.node_id ?? null
       : null
 
-  const floorOptions = [{ id: 'all', name: '全部樓層' }, ...d.floors]
+  const floorOptions = d.floors
+  const selectedFloor = floorChoice && floorOptions.some((f) => f.id === floorChoice) ? floorChoice : (floorOptions[0]?.id ?? '')
   const activeFloorIdx = Math.max(
     0,
     floorOptions.findIndex((o) => o.id === selectedFloor),
   )
 
-  const visibleFloors = selectedFloor === 'all' ? d.floors : d.floors.filter((f) => f.id === selectedFloor)
-  const visibleNodeIds = new Set(
-    d.nodes.filter((n) => selectedFloor === 'all' || n.floor === selectedFloor).map((n) => n.id),
-  )
-  const visibleEdges =
-    selectedFloor === 'all'
-      ? d.edges
-      : d.edges.filter((e) => visibleNodeIds.has(e.from) || visibleNodeIds.has(e.to))
+  const visibleFloors = d.floors.filter((f) => f.id === selectedFloor)
 
   return (
     <div className="map-page">
@@ -466,7 +460,7 @@ export function MapPage() {
       )}
 
       {/* 無障礙文字替代清單(TC-UI-16、TC-UI-35 保留) */}
-      {visibleFloors.map((f) => {
+      {d.floors.map((f) => {
         const floorNodes = d.nodes.filter((n) => n.floor === f.id)
         return (
           <section key={f.id} aria-label={f.name} className="floor-card stagger-card">
@@ -512,7 +506,7 @@ export function MapPage() {
       <h2 className="section-header">路段</h2>
       <div className="grouped-card stagger-card">
         <ul aria-label="路段" className="grouped-list">
-          {visibleEdges.map((e) => (
+          {d.edges.map((e) => (
             <li key={e.id} className="grouped-list-item">
               <div className="edge-main">
                 <span className="edge-route">
