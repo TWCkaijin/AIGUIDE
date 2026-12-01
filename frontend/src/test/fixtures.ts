@@ -29,6 +29,17 @@ export const STATIC = {
   ],
 }
 
+export const SETTINGS = {
+  settings_version: 's1',
+  settings: {
+    model: 'claude-haiku-5-5', effort: 'auto', checker_mode: 'rules', retry_limit: 3,
+    call_timeout_seconds: 30, max_tokens: 16000, total_wait_cap_seconds: 60,
+    tools: { mock_queue: true }, prompts: { planner: '測試規劃文字', checker: '測試檢查文字' },
+    flow: { steps: STATIC.steps },
+  },
+  protected: ['route_check', 'whitelist', 'scope_permission'],
+}
+
 export const ME = {
   name: '測試病人',
   accessibility_need: true,

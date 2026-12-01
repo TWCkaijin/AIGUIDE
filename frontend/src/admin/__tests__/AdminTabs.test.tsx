@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { AdminApp } from '../AdminApp'
 import { makeApi, renderWithApp, staffSession } from '../../test/render'
 
-const ALL = ['部門資訊', '部門更新審核', '模型設定', '模型設定簽核', '版本紀錄']
+const ALL = ['部門資訊', '部門更新審核', '模型設定', '模型設定簽核', '版本紀錄', '指標', '站點登錄', '通知紀錄', '操作紀錄']
 
 describe('後台分頁', () => {
   it('TC-UI-18 只顯示後端回傳的分頁', async () => {
-    for (const tabs of [ALL, ['部門資訊'], ['求助通報'], ['求助通報', '代填今日事務']]) {
+    for (const tabs of [ALL, ['部門資訊', '站點登錄'], ['求助通報', '站點登錄'], ['求助通報', '代填今日事務', '站點登錄']]) {
       const { unmount } = renderWithApp(<AdminApp />, { session: staffSession('x', tabs) })
       const list = await screen.findByRole('tablist', { name: '後台分頁' })
       expect(within(list).getAllByRole('tab').map((t) => t.textContent)).toEqual(tabs)

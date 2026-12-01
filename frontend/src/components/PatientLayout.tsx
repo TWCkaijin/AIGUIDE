@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import type { Me } from '../types'
 import { HelpButton } from './HelpButton'
+import { NotificationBanners } from './NotificationBanners'
 import { ClientLogo } from './Brand'
 import { TabIcon, type TabIconName } from './TabIcon'
 
@@ -18,7 +19,7 @@ const TABS: [string, string, TabIconName][] = [
 export function PatientLayout() {
   const { pathname } = useLocation()
   const [scrolled, setScrolled] = useState(false)
-  const { api } = useApp()
+  const { api, session } = useApp()
   const [me, setMe] = useState<Me | null>(null)
 
   useEffect(() => {
@@ -65,6 +66,7 @@ export function PatientLayout() {
           />
         </header>
         <main>
+          <NotificationBanners key={session?.uid} />
           <div key={pathname} className="page-enter">
             <Outlet />
           </div>

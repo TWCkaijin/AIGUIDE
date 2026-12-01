@@ -9,6 +9,10 @@ import { HelpAlertsTab } from './HelpAlertsTab'
 import { HistoryTab } from './HistoryTab'
 import { ProxyInputTab } from './ProxyInputTab'
 import { ReviewTab } from './ReviewTab'
+import { MetricsTab } from './MetricsTab'
+import { StationRegistrationTab } from './StationRegistrationTab'
+import { NotificationsTab } from './NotificationsTab'
+import { AuditTab } from './AuditTab'
 import { SettingsTab } from './SettingsTab'
 
 const ROLE_LABELS: Record<string, string> = {
@@ -24,6 +28,10 @@ const TAB_ICONS: Record<string, IconName> = {
   模型設定: 'sliders',
   模型設定簽核: 'shield',
   版本紀錄: 'history',
+  指標: 'list',
+  站點登錄: 'mapPin',
+  通知紀錄: 'bell',
+  操作紀錄: 'history',
   求助通報: 'bell',
   代填今日事務: 'userEdit',
 }
@@ -122,6 +130,14 @@ function Panel({ tab }: { tab: string }) {
       return <ReviewTab kind="settings" title="模型設定簽核" />
     case '版本紀錄':
       return <HistoryTab />
+    case '指標':
+      return <MetricsTab />
+    case '站點登錄':
+      return <StationRegistrationTab />
+    case '通知紀錄':
+      return <NotificationsTab />
+    case '操作紀錄':
+      return <AuditTab />
     case '求助通報':
       return <HelpAlertsTab />
     case '代填今日事務':
@@ -168,8 +184,20 @@ export function AdminApp() {
         </div>
 
         <div role="tablist" aria-label="後台分頁" aria-orientation="vertical">
-          {session.tabs.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={t === current} onClick={() => setSelected(t)}>
+          {session.tabs.map((t, i) => (
+            <button key={t} id={`tab-${t}`} type="button" role="tab" aria-selected={t === current}
+              aria-controls="admin-panel" tabIndex={t === current ? 0 : -1} onClick={() => setSelected(t)}
+              onKeyDown={(event) => {
+                const count = session.tabs.length
+                const indexes: Record<string, number> = {
+                  ArrowDown: (i + 1) % count, ArrowUp: (i + count - 1) % count, Home: 0, End: count - 1,
+                }
+                const next = indexes[event.key]
+                if (next === undefined) return
+                event.preventDefault()
+                setSelected(session.tabs[next])
+                document.getElementById(`tab-${session.tabs[next]}`)?.focus()
+              }}>
               <Icon name={TAB_ICONS[t] ?? 'sliders'} size={18} />
               <span>{t}</span>
             </button>
@@ -183,7 +211,7 @@ export function AdminApp() {
           </button>
         </div>
       </aside>
-      <div role="tabpanel" className="admin-main">
+      <div id="admin-panel" role="tabpanel" aria-labelledby={`tab-${current}`} className="admin-main">
         {current && (
           <div key={current} className="page-enter">
             <Panel tab={current} />

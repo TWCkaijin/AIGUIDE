@@ -441,3 +441,17 @@
 - 結果：桌面導覽 200px 側欄；AI 對話與今日行程為主欄＋側欄(時間與叫號就近顯示)；地圖工具列併成一列、平面圖進入首屏、圖例在側欄；導覽資料依樓層分組兩欄；個人頁兩欄、行程預設摘要；後台表單欄寬收斂；登入頁精簡。前端 91 測試通過、build 通過、lint 2 個既有 warning；手機 375 寬的個人頁、地圖、對話頁抽查沒有退步。
 - 驗收時另補：後台數字欄位最小寬度(提示文字被截斷)。
 - 未驗證：亮色模式、200% 字級、後台其他分頁(部門更新審核、簽核、版本紀錄、求助通報)、平板寬度。
+
+## 2026-12-02 後台擴充（D-067）
+
+- 依 ADMIN-EXPANSION-BRIEF.md 與 TC-ADM-01～13 補齊設定、指標、站點登錄、通知、通報處理及稽核。先記錄介面決策，各功能先以測試重現缺口，再實作及驗證。
+- 後端在 `functions/app/__init__.py` 串接 API 與鏡射，規則異動涵蓋 `versioning.py`、`rbac.py`、`progress.py`、`visit_activity.py`、`impact.py`、`notify.py`、`help_alert.py`。設定與部門資料經另一人覆核才生效。站點登錄與病人完成共用核查及計時規則。起點位於正門等沒有站點識別碼的位置時，指標 A 保留原地圖節點的識別碼與名稱。
+- 介面異動涵蓋 `frontend/src/admin/` 的分頁、設定、指標、站務、求助、通知及稽核元件，以及 `PatientLayout.tsx`、`NotificationBanners.tsx`、`api.ts`、`types.ts`、`index.css` 與測試夾具。求助處理保留最近 20 筆，操作紀錄顯示最近 100 筆。病人前景通知採每 3 秒輪詢。
+- 49 個新增 Flask 整合案例分布在 `test_admin_settings.py`（TC-ADM-01、02）、`test_admin_visit_metrics.py`（04～08）、`test_admin_notifications.py`（09、10）和 `test_admin_operations.py`（11、12）。登入和 RBAC 的既有精確分頁斷言依 TC-ADM-13 更新。
+- 前端新增 18 個操作及 API 案例，涵蓋模型設定（03）、指標與站點登錄（04～08）、通知（09、10）、求助、稽核與分頁（11～13）。既有 AdminTabs、a11y 的分頁清單同步更新，axe 多檢查 4 個新分頁。
+- 完整 pytest 共 453 通過、3 略過、1 個簡報指定的既有本機失敗 `test_tc_auth_07_real_code_not_in_repo`。單獨排除此案例後為 453 通過、3 略過。略過項為真實模型、Hosting 及 Firestore Emulator。Vitest 113 通過，tsc、病人端與後台 build 通過，lint 僅有 AppContext.tsx 的 2 個既有警告。
+- 隔離整合走查連續通過兩次，每次 48 個實際前端 API 請求經程序間傳輸至同一個 Flask 測試應用。模擬病人發布規劃後，跨角色操作確認設定從 s1 到 s2、關閉路段產生通知、錯站 409、正確登錄後指標 B 為 1/6，稽核有對應的六筆操作。使用 jsdom、MemoryStore 與 FakePlannerClient。
+- 已驗證 DOM 標籤、求助鈕與通知的閱讀順序，以及鍵盤切換分頁、編輯、送簽與關閉通知。設定摘要主文字在預設亮／暗色卡片的計算對比分別為 17.01 與 15.63。沙箱禁止本機監聽，無法啟動或連接圖形瀏覽器，故手機／桌面實際排版、200% 放大及 VoiceOver 朗讀未經人工驗證。
+- Claude 驗收(D-067)：獨立重跑 pytest 453 通過(僅本機測試碼失敗)、vitest 113、tsc、兩個 build、lint 2 個既有 warning；本機瀏覽器登入 E10231 看過 9 個分頁，「模型設定」顯示目前生效卡與可編輯欄位、「指標」「站點登錄」空狀態正常。實作由 codex(gpt-6.2-astra，推理等級 ultra＝可用最高)完成，我下簡報並驗收。
+- `AI-specification-v2.md` 已補入 D-066 桌面版型與 D-067 後台擴充(狀態標記、9.5 後台分頁與 API、待確認 N8、N9)。
+- 未驗證：後台新分頁在亮色、200% 字級、真實 Firestore 下的表現；站點登錄與通知的畫面只由測試與走查驗證，未在瀏覽器實際操作一輪。

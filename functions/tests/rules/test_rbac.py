@@ -23,14 +23,14 @@ def store(raw):
 
 
 def test_tc_rbac_01_visible_tabs():
-    assert visible_tabs(DEPT_A) == ["部門資訊"]
-    assert visible_tabs(ADMIN2) == ["部門資訊", "部門更新審核", "模型設定", "模型設定簽核", "版本紀錄"]
-    assert visible_tabs(STATION) == ["求助通報"]
-    assert visible_tabs(DESK) == ["求助通報", "代填今日事務"]
+    assert visible_tabs(DEPT_A) == ["部門資訊", "站點登錄"]
+    assert visible_tabs(ADMIN2) == ["部門資訊", "部門更新審核", "模型設定", "模型設定簽核", "版本紀錄", "指標", "站點登錄", "通知紀錄", "操作紀錄"]
+    assert visible_tabs(STATION) == ["求助通報", "站點登錄"]
+    assert visible_tabs(DESK) == ["求助通報", "代填今日事務", "站點登錄"]
 
 
 def test_tc_rbac_04_tabs_hidden_without_permission():
-    assert visible_tabs(ADMIN_PLAIN) == ["部門資訊", "模型設定", "版本紀錄"]
+    assert visible_tabs(ADMIN_PLAIN) == ["部門資訊", "模型設定", "版本紀錄", "指標", "站點登錄", "通知紀錄", "操作紀錄"]
 
 
 def test_tc_rbac_02_department_scope(store):

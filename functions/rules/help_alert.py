@@ -115,14 +115,21 @@ class HelpBoard:
         item = self._items.get(user_id)
         return 0.0 if item is None else max(0.0, self._ttl - (self._clock() - item[1]))
 
+    def remove(self, user_id) -> None:
+        self._items.pop(user_id, None)
+
     def visible_to(self, account: Account) -> list[HelpAlert]:
         return [a for a, _ in self.visible_items(account)]
 
     def visible_items(self, account: Account) -> list[tuple[HelpAlert, float]]:
         """回傳 (通報, 剩餘秒數)。"""
+        return [(alert, remaining) for _, alert, remaining in self.visible_entries(account)]
+
+    def visible_entries(self, account: Account) -> list[tuple[str, HelpAlert, float]]:
         self._purge()
         unit = {"nursing_station": UNIT_NURSING_STATION, "service_desk": UNIT_SERVICE_DESK}.get(account.role)
         if not unit:
             return []
         now = self._clock()
-        return [(a, max(0.0, self._ttl - (now - t))) for a, t in self._items.values() if unit in a.recipients]
+        return [(uid, a, max(0.0, self._ttl - (now - t)))
+                for uid, (a, t) in self._items.items() if unit in a.recipients]

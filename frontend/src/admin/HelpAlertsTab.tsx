@@ -2,13 +2,17 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
-import type { HelpAlert } from '../types'
+import type { HelpAlert, ResolvedAlert } from '../types'
 
 const POLL_MS = 3000 // D-061：通報 10 秒沒續報就消失，輪詢間隔 3 秒
 
 export function HelpAlertsTab() {
   const { api } = useApp()
   const [alerts, setAlerts] = useState<HelpAlert[]>([])
+  const [resolved, setResolved] = useState<ResolvedAlert[]>([])
+  const [resolving, setResolving] = useState<string | null>(null)
+  const [result, setResult] = useState<{ text: string; tone: 'error' | 'success' } | null>(null)
+  const [refresh, setRefresh] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [updatedAt, setUpdatedAt] = useState('')
   const [error, setError] = useState('')
@@ -16,33 +20,55 @@ export function HelpAlertsTab() {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    let alive = true
-    const load = () =>
-      api
-        .helpAlerts()
-        .then((r) => {
-          if (!alive) return
-          setAlerts(r.alerts)
-          setFetchedAt(Date.now())
-          setNow(Date.now())
-          setError('')
+    let active = true
+    let pending = false
+    async function load() {
+      if (pending) return
+      pending = true
+      try {
+        const data = await api.helpAlerts(true)
+        if (!active) return
+        const received = Date.now()
+        setAlerts(data.alerts)
+        setResolved(data.resolved ?? [])
+        setFetchedAt(received)
+        setNow(received)
+        setUpdatedAt(new Date(received).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }))
+        setError('')
+        setLoaded(true)
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : '載入通報失敗')
           setLoaded(true)
-          setUpdatedAt(new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }))
-        })
-        .catch((e) => {
-          if (!alive) return
-          setError(e instanceof Error ? e.message : '載入失敗')
-          setLoaded(true)
-        })
-    load()
-    const timer = setInterval(load, POLL_MS) // 原型以輪詢取代即時推送
-    const tick = setInterval(() => setNow(Date.now()), 1000) // 每秒更新倒數顯示
+        }
+      } finally {
+        pending = false
+      }
+    }
+    void load()
+    const timer = setInterval(load, POLL_MS)
+    const tick = setInterval(() => setNow(Date.now()), 1000)
     return () => {
-      alive = false
+      active = false
       clearInterval(timer)
       clearInterval(tick)
     }
-  }, [api])
+  }, [api, refresh])
+
+  async function resolve(alert: HelpAlert) {
+    setResolving(alert.id)
+    setResult(null)
+    try {
+      await api.resolveHelp(alert.id)
+      setAlerts(items => items.filter(item => item.id !== alert.id))
+      setResult({ tone: 'success', text: `${alert.name}的通報已標記為已處理。` })
+    } catch (err) {
+      setResult({ tone: 'error', text: err instanceof Error ? err.message : '通報處理失敗，請再試一次。' })
+    } finally {
+      setRefresh(n => n + 1)
+      setResolving(null)
+    }
+  }
 
   return (
     <section>
@@ -52,6 +78,7 @@ export function HelpAlertsTab() {
       </div>
 
       {error && <InlineMessage tone="error">{error}</InlineMessage>}
+      {result && <InlineMessage tone={result.tone}>{result.text}</InlineMessage>}
 
       {!loaded ? (
         <SkeletonCard rows={2} label="載入求助通報中" />
@@ -60,7 +87,7 @@ export function HelpAlertsTab() {
       ) : (
         <ul className="card-list">
           {alerts.map((a, i) => (
-            <li key={i} className="alert-card stagger-item" style={{ '--stagger-i': i } as CSSProperties}>
+            <li key={a.id ?? i} className="alert-card stagger-item" style={{ '--stagger-i': i } as CSSProperties}>
               <div className="alert-card-top">
                 <div className="alert-card-who">
                   <span className="pill pill-danger">新</span>
@@ -82,10 +109,25 @@ export function HelpAlertsTab() {
                 <Icon name="mapPin" size={15} />
                 <span>{a.location_text}</span>
               </span>
+              <button type="button" className="btn-tinted" disabled={resolving !== null || !a.id}
+                onClick={() => void resolve(a)}>
+                {resolving === a.id ? '處理中…' : '標記已處理'}
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {loaded && !error && <section aria-labelledby="resolved-help-title">
+        <h3 id="resolved-help-title">最近已處理</h3>
+        {resolved.length === 0 ? <p>尚無已處理通報</p> : <ul className="card-list">
+          {resolved.map(a => <li className="review-card" key={a.id}>
+            <strong>{a.name}</strong><p>{a.location_text}</p>
+            <p className="caption">處理人員 {a.resolved_by} · <time dateTime={a.resolved_at}>
+              {new Date(a.resolved_at).toLocaleString('zh-TW')}
+            </time></p>
+          </li>)}
+        </ul>}
+      </section>}
     </section>
   )
 }

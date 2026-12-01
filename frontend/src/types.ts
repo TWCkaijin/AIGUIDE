@@ -1,3 +1,5 @@
+import type { MetricsResponse, StaffVisit } from './admin/visitTypes'
+
 export type Session =
   | { kind: 'patient'; idToken: string; uid: string }
   | { kind: 'staff'; idToken: string; uid: string; role: string; tabs: string[]; department: string | null }
@@ -69,12 +71,39 @@ export interface Landmark {
   length_m: number
 }
 
+export interface PatientNotification {
+  id: string
+  kind: 'route_changed' | 'schedule_updated'
+  text: string
+  created_at?: string
+}
+
+export interface StaffNotification extends PatientNotification {
+  patient_name: string
+  dismissed: boolean
+}
+
+export interface AuditEntry {
+  at: string
+  actor: string
+  actor_name: string
+  action: string
+  target: string
+  detail: string
+}
+
 export interface HelpAlert {
+  id: string
   name: string
   location_text: string
   accessibility_need?: boolean
   /** D-061：距離自動消失還剩幾秒(伺服器回報時的值) */
   remaining_seconds?: number
+}
+
+export interface ResolvedAlert extends HelpAlert {
+  resolved_by: string
+  resolved_at: string
 }
 
 export interface DemoExample {
@@ -83,6 +112,23 @@ export interface DemoExample {
   title: string
   description: string
   label: string
+}
+
+export interface EffectiveSettings {
+  settings_version: string
+  settings: {
+    model: string
+    effort: string
+    checker_mode: string
+    retry_limit: number
+    call_timeout_seconds: number
+    max_tokens: number
+    total_wait_cap_seconds: number
+    tools: Record<string, boolean>
+    prompts: { planner: string; checker: string }
+    flow: { steps: StaticData['steps'] } | null
+  }
+  protected: string[]
 }
 
 export interface ChangeRequest {
@@ -103,6 +149,9 @@ export interface Api {
   login(mockId: string, code: string): Promise<{ token: string }>
   staffLogin(accountId: string, code: string): Promise<{ token: string; role: string; tabs: string[]; department: string | null }>
   me(): Promise<Me>
+  notifications(): Promise<{ notifications: PatientNotification[] }>
+  dismissNotification(id: string): Promise<{ ok: boolean }>
+  staffNotifications(): Promise<{ notifications: StaffNotification[] }>
   staticData(): Promise<StaticData>
   createVisit(): Promise<{ visit_id: string }>
   plan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
@@ -111,8 +160,14 @@ export interface Api {
   complete(visitId: string): Promise<PlanResult>
   proxyPlan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
   help(location?: unknown): Promise<{ alert_id: string; landmark?: Landmark | null }>
-  helpAlerts(): Promise<{ alerts: HelpAlert[] }>
+  helpAlerts(includeResolved?: boolean): Promise<{ alerts: HelpAlert[]; resolved?: ResolvedAlert[] }>
+  resolveHelp(id: string): Promise<{ ok: boolean }>
+  audit(): Promise<{ entries: AuditEntry[] }>
+  metrics(): Promise<MetricsResponse>
+  visits(): Promise<{ visits: StaffVisit[] }>
+  stationComplete(vid: string, stationId: string): Promise<{ ok: boolean }>
   demoExamples(): Promise<{ examples: DemoExample[] }>
+  settings(): Promise<EffectiveSettings>
   requests(): Promise<RequestsResponse>
   submitSettings(changes: Record<string, unknown>): Promise<{ request_id: string }>
   submitDataChange(department: string, patch: unknown): Promise<{ request_id: string }>

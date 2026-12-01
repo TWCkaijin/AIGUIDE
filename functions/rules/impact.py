@@ -10,7 +10,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from rules.candidates import applies, next_candidates
 from rules.notify import NotificationCenter
+from rules.progress import Visit
 from rules.static_data import StaticData
 
 
@@ -38,9 +40,10 @@ class Impact:
     later_only: bool     # 只影響後面的路段或站點
 
 
-def _segment_invalid(new: StaticData, a: str, b: str, need: bool) -> bool:
-    e = new.edge_between(a, b)
-    return e is None or not e.open or (need and not e.accessible)
+def _segment_invalidated(old: StaticData, new: StaticData, a: str, b: str, need: bool) -> bool:
+    before, after = old.edge_between(a, b), new.edge_between(a, b)
+    was_usable = before is not None and before.open and (not need or before.accessible)
+    return was_usable and (after is None or not after.open or (need and not after.accessible))
 
 
 def _station_invalid(old: StaticData, new: StaticData, station: str) -> bool:
@@ -51,11 +54,31 @@ def find_impact(old: StaticData, new: StaticData, session: GuideSession) -> Impa
     route = session.route_node_ids
     segments = list(zip(route[session.position:], route[session.position + 1:]))
     need = session.accessibility_need
-    current = bool(segments) and _segment_invalid(new, *segments[0], need)
+    current = bool(segments) and _segment_invalidated(old, new, *segments[0], need)
     current = current or (bool(segments) and _station_invalid(old, new, session.target_station))
-    later = any(_segment_invalid(new, a, b, need) for a, b in segments[1:])
+    later = any(_segment_invalidated(old, new, a, b, need) for a, b in segments[1:])
     later = later or any(_station_invalid(old, new, s) for s in session.pending_stations)
     return Impact(affected=current or later, current=current, later_only=later and not current)
+
+
+def session_for_visit(vid: str, visit: Visit, static: StaticData, *, accessibility_need: bool) -> GuideSession | None:
+    """沒有已發布的路線時，只核對目前的下一站。已結束或未確認的就醫不參與比對。"""
+    if not visit.confirmed:
+        return None
+    done = visit.completed
+    pending = tuple(dict.fromkeys(step.station for step in static.require_steps()
+                                  if step.id not in done and applies(step.when, visit.orders, visit.purpose)))
+    if not pending:
+        return None
+    target, route = visit.last_station, visit.route_node_ids
+    if target not in pending:
+        candidates = next_candidates(static, orders=visit.orders, completed=done, purpose=visit.purpose)
+        if not candidates.stations:
+            return None
+        target, route = min(candidates.stations), ()
+    return GuideSession(id=f"GS-{vid}", user_id=visit.user_id, route_node_ids=route, position=0,
+                        target_station=target, accessibility_need=accessibility_need, data_version=static.version,
+                        pending_stations=pending if route else (target,))
 
 
 def notify_affected(center: NotificationCenter, sessions: Iterable[GuideSession], old: StaticData,

@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field, replace
+from graphlib import CycleError, TopologicalSorter
 
 from rules.plan_pipeline import CHECKER_MODES, PipelineSettings
+from rules.purpose import PURPOSES
 from rules.static_data import StaticData
 
 REGISTERED_TOOLS = ("dept_station_lookup", "flow_dependency_lookup", "route_candidates", "mock_queue")
@@ -97,14 +99,24 @@ def _validate_settings_change(changes: dict) -> None:
     for k in ("call_timeout_seconds", "max_tokens", "total_wait_cap_seconds"):
         if k in changes and not (isinstance(changes[k], int) and not isinstance(changes[k], bool) and changes[k] > 0):
             raise ValueError(f"{k} 必須是正整數")
-    for name in changes.get("tools", {}):
+    tools = changes.get("tools", {})
+    if not isinstance(tools, dict):
+        raise ValueError("工具設定必須是工具名稱與啟停值的物件")
+    for name, enabled in tools.items():
         if name in PROTECTED:
-            raise ProtectedSetting(name)
+            raise ProtectedSetting(f"受保護的工具不可變更：{name}")
         if name not in REGISTERED_TOOLS:
             raise ValueError(f"未登錄的工具：{name}")
-    for name in changes.get("prompts", {}):
+        if not isinstance(enabled, bool):
+            raise ValueError(f"工具 {name} 的啟停值必須是布林值")
+    prompts = changes.get("prompts", {})
+    if "prompts" in changes and (not isinstance(prompts, dict) or not prompts):
+        raise ValueError("提示詞必須包含規劃者或檢查者文字")
+    for name, content in prompts.items():
         if name not in PROMPT_NAMES:
             raise ValueError(f"不認得的提示詞：{name}")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError(f"提示詞 {name} 不可為空")
 
 
 class VersionStore:
@@ -140,8 +152,9 @@ class VersionStore:
             out["layout"] = copy.deepcopy(m["layout"])
         return out
 
-    def plan_record(self, *, plan_input_digest: str) -> dict:
-        return {"data_version": self.active.data_version, "settings_version": self.active.settings_version,
+    def plan_record(self, *, plan_input_digest: str, combo: VersionCombo | None = None) -> dict:
+        combo = combo or self.active
+        return {"data_version": combo.data_version, "settings_version": combo.settings_version,
                 "plan_input_digest": plan_input_digest}
 
     # ---- 送審／送簽 ----
@@ -168,6 +181,44 @@ class VersionStore:
         _validate_settings_change(changes)
         return self._new_request("settings", submitter, changes)
 
+    def validate_flow(self, flow) -> None:
+        if not isinstance(flow, dict) or not isinstance(flow.get("steps"), list):
+            raise ValueError("流程依賴表必須包含 steps 陣列")
+        if set(flow) != {"steps"}:
+            raise ValueError("流程依賴表只接受 steps 欄位")
+        static = self.static()
+        conditions = {"always", *(f"purpose:{p}" for p in PURPOSES),
+                      *(f"order:{exam}" for exam in static.exam_stations)}
+        graph = {}
+        for step in flow["steps"]:
+            if not isinstance(step, dict):
+                raise ValueError("每個步驟都必須是物件")
+            extra = step.keys() - {"id", "name", "station", "requires", "when"}
+            if extra:
+                raise ValueError(f"步驟包含未定義的欄位：{', '.join(sorted(extra))}")
+            for field_name in ("id", "name", "station", "when"):
+                if not isinstance(step.get(field_name), str) or not step[field_name].strip():
+                    raise ValueError(f"步驟的 {field_name} 必須是非空文字")
+            sid = step["id"]
+            if sid in graph:
+                raise ValueError(f"步驟識別碼重複：{sid}")
+            if step["station"] not in static.station_nodes:
+                raise ConsistencyError(f"步驟 {sid} 引用了不存在的站點：{step['station']}")
+            if step["when"] not in conditions:
+                raise ValueError(f"步驟 {sid} 的 when 條件不合法：{step['when']}")
+            deps = step.get("requires")
+            if not isinstance(deps, list) or not all(isinstance(dep, str) for dep in deps):
+                raise ValueError(f"步驟 {sid} 的 requires 必須是前置步驟識別碼陣列")
+            graph[sid] = deps
+        for sid, deps in graph.items():
+            missing = set(deps).difference(graph)
+            if missing:
+                raise ValueError(f"步驟 {sid} 的前置步驟不存在：{', '.join(sorted(missing))}")
+        try:
+            TopologicalSorter(graph).prepare()
+        except CycleError as exc:
+            raise ValueError(f"流程依賴表有循環：{' → '.join(exc.args[1])}") from exc
+
     def resubmit(self, request_id: str, submitter: str, payload: dict) -> None:
         req = self.requests[request_id]
         if req.status != "rejected":
@@ -178,6 +229,8 @@ class VersionStore:
             self._validate_data_patch(payload)
         else:
             _validate_settings_change(payload)
+            if "flow" in payload:
+                self.validate_flow(payload["flow"])
         req.payload = copy.deepcopy(payload)
         req.status = "pending"
         req.history.append({"action": "resubmitted", "by": submitter})
@@ -188,6 +241,8 @@ class VersionStore:
         req = self.requests[request_id]
         if req.status != "pending":
             raise NotPending(request_id)
+        if reviewer == req.submitter:
+            raise SelfApprovalError(reviewer)
         if not (reason or "").strip():
             raise ReasonRequired()
         req.status = "rejected"
@@ -242,8 +297,7 @@ class VersionStore:
         if "prompts" in changes:
             changes["prompts"] = {**current.prompts, **changes["prompts"]}
         if "flow" in changes:
-            stations = [s["id"] for s in self._data[self.active.data_version]["stations"]["stations"]]
-            self._check_flow_stations(changes["flow"], stations)
+            self.validate_flow(changes["flow"])
         new = replace(current, **changes)
         version = f"s{len(self.settings_versions) + 1}"
         self.settings_versions[version] = new

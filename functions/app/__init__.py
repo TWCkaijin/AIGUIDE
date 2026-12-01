@@ -6,9 +6,13 @@ import json
 import os
 import random
 import time
+from collections import deque
 from dataclasses import asdict
+from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
+from threading import Lock, RLock
+from uuid import uuid4
 
 from flask import Flask, g, jsonify, request
 
@@ -18,12 +22,14 @@ from rules import auth_mock
 from rules.candidates import next_candidates
 from rules.purpose import detect_purpose
 from rules.help_alert import HelpBoard, build_help_alert, help_prompt
+from rules.impact import find_impact, session_for_visit
 from rules.notify import NotificationCenter
 from rules.output_guard import GuardContext
 from rules.plan_pipeline import CheckUnavailable, PlanInput, run_plan
 from rules.candidates import applies
 from rules.demo_drafts import list_examples
 from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
+from rules.visit_activity import StationConflict, complete_station, metrics_snapshot, start_segment, visit_summary
 from rules.queue_mock import MockQueue, format_estimate
 from rules.queue_wait import DEFAULT_MINUTES_PER_PERSON, estimate_wait, is_arrival_phrase, parse_ticket
 
@@ -36,7 +42,7 @@ from rules.rbac import (
 from rules.rule_checker import make_rule_checker
 from rules.service_desk import make_desk_fallback
 from rules.static_data import load_raw
-from rules.versioning import VersionStore
+from rules.versioning import PROMPT_NAMES, PROTECTED, VersionStore
 from rules.whitelist import build_llm_patient
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +80,7 @@ class _State:
         self.patients = {p["mock_id"]: p for p in
                          json.loads((Path(mock_dir) / "patients.json").read_text(encoding="utf-8"))["patients"]}
         accounts = json.loads((Path(mock_dir) / "accounts.json").read_text(encoding="utf-8"))["accounts"]
+        self.staff_names = {a["id"]: a.get("name") or a["id"] for a in accounts}
         self.accounts = {a["id"]: Account(a["id"], a["role"], a.get("department"),
                                           frozenset(a.get("permissions", []))) for a in accounts}
         queue_file = Path(mock_dir) / "queue.json"  # 草稿(D-045)；缺檔時所有站點顯示「暫無資料」
@@ -82,7 +89,13 @@ class _State:
         self.test_code = test_code
         self.store = store
         self.notifier = NotificationCenter()
+        self._notification_mirror_lock = Lock()
+        self.help_lock = RLock()
         self.help_board = HelpBoard()
+        self.resolved_help = deque(maxlen=20)
+        self.review_lock = RLock()
+        self.audit_lock = RLock()
+        self.audit = deque(maxlen=100)
         self.help_alert_ids: dict[str, str] = {}
         self.visits: dict[str, Visit] = {}
         self.visit_texts: dict[str, str | None] = {}
@@ -110,11 +123,36 @@ class _State:
         v = self.visits[vid]
         self.store.set("visits", vid, {"visit_id": vid, "patient_id": v.patient_id, "user_id": v.user_id,
                                        "orders": list(v.orders), "log": [{"step": a, "at": b} for a, b in v.log],  # Firestore 不允許巢狀陣列
-                                       "today_text": v.today_text})
+                                       "today_text": v.today_text, "purpose": v.purpose,
+                                       "timings": [{"from": t["segment"][0], "to": t["segment"][1],
+                                                    "start": t["start"], "end": t["end"]} for t in v.timings],
+                                       "route_node_ids": list(v.route_node_ids),
+                                       "route_data_version": v.route_data_version})
 
     def mirror_notifications(self, user_id: str) -> None:
-        for i, n in enumerate(self.notifier.items_for(user_id), start=1):
-            self.store.set(f"notifications/{user_id}/items", f"N{i:04d}", asdict(n))
+        with self._notification_mirror_lock:
+            for n in self.notifier.items_for(user_id):
+                self.store.set(f"notifications/{user_id}/items", n.id, asdict(n))
+
+    def notify_route_changes(self, old, new) -> None:
+        for vid, visit in list(self.visits.items()):
+            need = bool(self.patients[visit.patient_id].get("accessibility_need"))
+            with visit.lock:
+                if visit.route_data_version == new.version:
+                    continue
+                session = session_for_visit(vid, visit, old, accessibility_need=need)
+                if session is None or not find_impact(old, new, session).affected:
+                    continue
+                self.notifier.send_route_changed(visit.user_id, session.id, new.version)
+            self.mirror_notifications(visit.user_id)
+
+    def record_audit(self, actor: Account, action: str, target: str, detail: str) -> None:
+        with self.audit_lock:
+            entry = {"at": datetime.now(timezone.utc).isoformat(), "actor": actor.id,
+                     "actor_name": self.staff_names[actor.id], "action": action,
+                     "target": target, "detail": detail}
+            self.store.set("audit_log", uuid4().hex, entry)
+            self.audit.appendleft(entry)
 
     def mirror_request(self, rid: str) -> None:
         r = self.versions.requests[rid]
@@ -243,6 +281,28 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         return jsonify(name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
                        today_text=visit.today_text, itinerary=steps)
 
+    @app.get("/api/me/notifications")
+    @require("patient")
+    def my_notifications():
+        items = state().notifier.items_for(g.claims["uid"])
+        return jsonify(notifications=[n.patient_view() for n in reversed(items) if not n.dismissed])
+
+    @app.post("/api/me/notifications/<notification_id>/dismiss")
+    @require("patient")
+    def dismiss_notification(notification_id):
+        s, uid = state(), g.claims["uid"]
+        s.notifier.dismiss(uid, notification_id)
+        s.mirror_notifications(uid)
+        return jsonify(ok=True)
+
+    @app.get("/api/staff/notifications")
+    @require("staff")
+    def staff_notifications():
+        authorize(account(), "notifications")
+        s = state()
+        return jsonify(notifications=[{**n.patient_view(), "patient_name": s.patients[n.user_id]["name"],
+                                       "dismissed": n.dismissed} for n in reversed(s.notifier.all_items())])
+
     @app.get("/api/static")
     @require()
     def static_data():
@@ -262,6 +322,17 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             landmarks=[{"id": x.id, "name": x.name, "node_id": x.node_id} for x in static.landmarks],
             steps=[{"id": st.id, "name": st.name, "station": st.station, "requires": list(st.requires),
                     "when": st.when} for st in static.require_steps()])
+
+    @app.get("/api/staff/settings")
+    @require("staff")
+    def effective_settings():
+        authorize(account(), "settings_edit")
+        versions = state().versions
+        version = versions.active.settings_version
+        current = versions.settings_versions[version]
+        settings = asdict(current)
+        settings["prompts"] = {name: _prompt(current, name) for name in PROMPT_NAMES}
+        return jsonify(settings_version=version, settings=settings, protected=PROTECTED)
 
     @app.get("/api/staff/demo-examples")
     @require("staff")
@@ -283,9 +354,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                                  for r in s.versions.requests.values()])
 
     # ---- 規劃 ----
-    def run_planning(vid: str, visit: Visit, text: str, start_node):
+    def run_planning(vid: str, visit: Visit, text: str, start_node, purpose: str):
         s = state()
-        static, settings = s.versions.static(), s.versions.active_settings()
+        combo = s.versions.active
+        static, settings = s.versions.static(combo), s.versions.settings_versions[combo.settings_version]
         patient = s.patients[visit.patient_id]
         llm_patient = build_llm_patient({**patient, "orders": list(visit.orders)})
         need = llm_patient["accessibility_need"]
@@ -299,7 +371,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             return jsonify(status="needs_start_selection", message="請先選擇你目前所在的站點")
         if start_node not in static.node_names:
             return fail("不認得的起點", 400)
-        cands = next_candidates(static, orders=visit.orders, completed=visit.completed, purpose=visit.purpose)
+        cands = next_candidates(static, orders=visit.orders, completed=visit.completed, purpose=purpose)
         if not cands.stations:
             return jsonify(status="no_candidates")
         plan_input = PlanInput(
@@ -312,7 +384,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                            forbidden_strings=(visit.patient_id,))
         fallback = make_desk_fallback(static, start_node, accessibility_need=need)
         rule_checker = make_rule_checker(static, patient_orders=visit.orders, completed=visit.completed,
-                                         current_node=start_node, accessibility_need=need, purpose=visit.purpose)
+                                         current_node=start_node, accessibility_need=need, purpose=purpose)
         result = run_plan(plan_input, client=planner_for(settings), guard_ctx=ctx, settings=settings.to_pipeline_settings(),
                           rule_checker=rule_checker, desk_fallback=fallback,
                           agent_checker=agent_checker_for(settings, visit, static_flow=settings.flow))
@@ -320,18 +392,22 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         digest = plan_input.digest()
         s.store.set("ai_plans", plan_id, {
             "plan_id": plan_id, "visit_id": vid, "user_id": visit.user_id, "status": result.status,
-            "plan_input_digest": digest, "patient": plan_input.patient, "today_text": text,
-            "output": result.output, "attempts": result.attempts, **s.versions.plan_record(plan_input_digest=digest)})
+            "patient": plan_input.patient, "today_text": text, "output": result.output, "attempts": result.attempts,
+            **s.versions.plan_record(plan_input_digest=digest, combo=combo)})
         s.store.set("guide_sessions", f"GS-{vid}", {
             "session_id": f"GS-{vid}", "visit_id": vid, "user_id": visit.user_id, "current_node": start_node,
-            "data_version": s.versions.active.data_version,
-            "settings_version": s.versions.active.settings_version})
+            "data_version": combo.data_version, "settings_version": combo.settings_version})
         body: dict = {"status": result.status, "plan_id": plan_id}
         if result.status == "published":
             visit.confirmed = True  # D-049
+            visit.purpose = purpose
             out = result.output
             walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
             visit.last_station = out["next_station_id"]
+            visit.route_node_ids = tuple(out["route_node_ids"])
+            visit.route_data_version = combo.data_version
+            start_segment(visit, static, start_node, visit.last_station, time.time())
+            s.mirror_visit(vid)
             q = s.queue.display(out["next_station_id"], visit.queue_numbers.get(out["next_station_id"]))
             body.update(walk_estimate={"text": walk.text, "tag": walk.tag},
                         total_estimate={"text": total.text, "tag": total.tag},
@@ -395,10 +471,11 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     def do_plan(vid, visit, text):
         s = state()
         stripped = visit.set_today_text(text if isinstance(text, str) else "")
-        if visit.purpose != "military":  # D-062：判定為兵役體檢後，同一次就醫維持
-            visit.purpose = detect_purpose(stripped)
+        purpose = visit.purpose if visit.purpose == "military" else detect_purpose(stripped)
+        if not visit.confirmed:
+            visit.purpose = purpose
         s.mirror_visit(vid)
-        return run_planning(vid, visit, stripped, (request.get_json(silent=True) or {}).get("start_node"))
+        return run_planning(vid, visit, stripped, (request.get_json(silent=True) or {}).get("start_node"), purpose)
 
     def check_text(text):
         if not isinstance(text, str) or not text.strip():
@@ -410,12 +487,13 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         visit = own_visit(vid)
         text = (request.get_json(silent=True) or {}).get("text")
         check_text(text)
-        side = side_answer(state(), visit, text.strip())
-        if side is not None:
-            return side
-        if visit.confirmed and visit.today_text and text.strip() != visit.today_text:
-            text = f"{visit.today_text}\n{text.strip()}"  # D-059：已有規劃時，新輸入視為補充
-        return do_plan(vid, visit, text)
+        with visit.lock:
+            side = side_answer(state(), visit, text.strip())
+            if side is not None:
+                return side
+            if visit.confirmed and visit.today_text and text.strip() != visit.today_text:
+                text = f"{visit.today_text}\n{text.strip()}"  # D-059：已有規劃時，新輸入視為補充
+            return do_plan(vid, visit, text)
 
     @app.post("/api/visits/<vid>/complete")
     @require("patient")
@@ -423,18 +501,13 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         """D-058：病人確認已抵達／完成目前的下一站，登錄完成後自動規劃下一站。"""
         visit = own_visit(vid)
         s = state()
-        if not visit.last_station:
-            raise ValueError("還沒有可以完成的下一站")
-        static = s.versions.static()
-        step = next((st for st in static.require_steps()
-                     if st.station == visit.last_station and st.id not in visit.completed
-                     and applies(st.when, visit.orders, visit.purpose)), None)
-        if step is None:
-            raise ValueError("這一站已經完成")
-        visit.complete_step(step.id, time.time())
-        visit.last_station = None
-        s.mirror_visit(vid)
-        resp = run_planning(vid, visit, visit.today_text or "", None)
+        station = visit.last_station
+        with visit.lock:
+            if not station or station != visit.last_station:
+                raise ValueError("還沒有可以完成的下一站")
+            complete_station(visit, s.versions.static(), station, time.time())
+            s.mirror_visit(vid)
+            resp = run_planning(vid, visit, visit.today_text or "", None, visit.purpose)
         body = resp.get_json() if hasattr(resp, "get_json") else None
         if body and body.get("status") == "no_candidates":
             return jsonify(status="all_done", message="今日行程已全部完成，辛苦了！")
@@ -446,9 +519,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         visit = own_visit(vid)
         sup = (request.get_json(silent=True) or {}).get("supplement")
         check_text(sup)
-        if not visit.today_text:
-            raise ValueError("還沒有今日事務")
-        return do_plan(vid, visit, f"{visit.today_text}\n{sup.strip()}")
+        with visit.lock:
+            if not visit.today_text:
+                raise ValueError("還沒有今日事務")
+            return do_plan(vid, visit, f"{visit.today_text}\n{sup.strip()}")
 
     @app.post("/api/visits/<vid>/proxy-plan")
     @require("staff")
@@ -460,12 +534,53 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         text = (request.get_json(silent=True) or {}).get("text")
         check_text(text)
         _, visit = s.get_or_create_visit(vid[len("VISIT-"):])
-        resp = do_plan(vid, visit, text)
+        with visit.lock:
+            resp = do_plan(vid, visit, text)
         if hasattr(resp, "get_json") and resp.status_code == 200:
             body = resp.get_json()
             body["patient_name"] = s.patients[visit.patient_id]["name"]
             return jsonify(body)
         return resp
+
+    @app.get("/api/staff/metrics")
+    @require("staff")
+    def staff_metrics():
+        authorize(account(), "metrics")
+        s = state()
+        return jsonify(metrics_snapshot(list(s.visits.values()), s.versions.static()))
+
+    @app.get("/api/staff/visits")
+    @require("staff")
+    def staff_visits():
+        authorize(account(), "station_complete")
+        s = state()
+        static = s.versions.static()
+        summaries = []
+        for vid, visit in list(s.visits.items()):
+            with visit.lock:
+                if visit.confirmed:
+                    summaries.append(visit_summary(vid, visit, static, s.patients[visit.patient_id]["name"]))
+        return jsonify(visits=summaries)
+
+    @app.post("/api/staff/visits/<vid>/station-complete")
+    @require("staff")
+    def station_complete(vid):
+        acc = account()
+        authorize(acc, "station_complete")
+        s = state()
+        visit = s.visits[vid]
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get("station_id"), str):
+            raise ValueError("請選擇登錄站點")
+        station = body["station_id"]
+        with visit.lock:
+            try:
+                complete_station(visit, s.versions.static(), station, time.time())
+            except StationConflict as conflict:
+                return jsonify(ok=False, reason=conflict.reason, message=str(conflict)), 409
+            s.mirror_visit(vid)
+            s.record_audit(acc, "station_complete", vid, station)
+        return jsonify(ok=True)
 
     # ---- 求助 ----
     @app.post("/api/help")
@@ -483,9 +598,12 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         except KeyError:
             return fail("不認得的位置", 400)
         uid = g.claims["uid"]
-        s.help_board.submit(alert, user_id=uid)  # D-061：同一位病人續報只刷新倒數
-        aid = s.help_alert_ids.setdefault(uid, s.next_id("HELP"))
-        s.store.set("help_alerts", aid, {"id": aid, "user_id": g.claims["uid"], **alert.to_dict()})
+        with s.help_lock:
+            if uid not in s.help_alert_ids or s.help_board.remaining(uid) <= 0:
+                s.help_alert_ids[uid] = f"HELP-{uuid4().hex}"
+            aid = s.help_alert_ids[uid]
+            s.store.set("help_alerts", aid, {"id": aid, "user_id": uid, **alert.to_dict()})
+            s.help_board.submit(alert, user_id=uid)
         lm = alert.landmark
         landmark = None if lm is None else {"id": lm.id, "name": lm.name,
                                            "route_node_ids": list(lm.route_node_ids), "length_m": lm.length_m}
@@ -496,45 +614,93 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     def help_alerts():
         acc = account()
         authorize(acc, "help_alerts")
-        return jsonify(alerts=[{**a.to_dict(), "remaining_seconds": round(rem, 1)}
-                               for a, rem in state().help_board.visible_items(acc)])
+        s = state()
+        with s.help_lock:
+            active = [{"id": s.help_alert_ids[uid], **alert.to_dict(), "remaining_seconds": round(rem, 1)}
+                      for uid, alert, rem in s.help_board.visible_entries(acc)]
+            history = {"resolved": list(s.resolved_help)} if request.args.get("include") == "resolved" else {}
+        return jsonify(alerts=active, **history)
+
+    @app.post("/api/staff/help-alerts/<aid>/resolve")
+    @require("staff")
+    def resolve_help(aid):
+        s, acc = state(), account()
+        authorize(acc, "help_alerts")
+        with s.help_lock:
+            for uid, alert, _ in s.help_board.visible_entries(acc):
+                if s.help_alert_ids.get(uid) == aid:
+                    entry = {"id": aid, **alert.to_dict(), "resolved_by": acc.id,
+                             "resolved_at": datetime.now(timezone.utc).isoformat()}
+                    s.store.set("help_alerts", aid, {"user_id": uid, **entry})
+                    s.help_board.remove(uid)
+                    del s.help_alert_ids[uid]
+                    s.resolved_help.appendleft(entry)
+                    s.record_audit(acc, "resolve_help", aid, "求助通報")
+                    return jsonify(ok=True)
+        return fail("此通報已處理或已逾時", 409)
+
+    @app.get("/api/staff/audit")
+    @require("staff")
+    def audit_log():
+        authorize(account(), "audit")
+        s = state()
+        with s.audit_lock:
+            return jsonify(entries=list(s.audit))
 
     # ---- 變更流程與醫囑推送 ----
+    def serialize_review(fn):
+        @wraps(fn)
+        def wrapped(*args, **kwargs):
+            with state().review_lock:
+                return fn(*args, **kwargs)
+        return wrapped
+
     @app.post("/api/staff/data-changes")
     @require("staff")
+    @serialize_review
     def data_change():
         s, body = state(), request.get_json(silent=True) or {}
         dept, patch = body.get("department"), body.get("patch")
         if not isinstance(dept, str) or not dept or not isinstance(patch, dict):
             raise ValueError("需要 department 與 patch")
         rid = submit_data_change(s.versions, account(), patch, department=dept)
+        s.record_audit(account(), "submit_data", rid, "部門資訊")
         s.mirror_request(rid)
         return jsonify(request_id=rid), 201
 
     @app.post("/api/staff/settings-changes")
     @require("staff")
+    @serialize_review
     def settings_change():
         s, changes = state(), (request.get_json(silent=True) or {}).get("changes")
         if not isinstance(changes, dict):
             raise ValueError("需要 changes")
         rid = submit_settings_change(s.versions, account(), changes)
+        s.record_audit(account(), "submit_settings", rid, "模型設定")
         s.mirror_request(rid)
         return jsonify(request_id=rid), 201
 
     @app.post("/api/staff/requests/<rid>/approve")
     @require("staff")
+    @serialize_review
     def approve(rid):
         s = state()
+        previous = s.versions.active
         combo = approve_request(s.versions, account(), rid)
         s.mirror_request(rid)
+        if combo.data_version != previous.data_version:
+            s.notify_route_changes(s.versions.static(previous), s.versions.static(combo))
+        s.record_audit(account(), "approve", rid, "核准變更")
         return jsonify(data_version=combo.data_version, settings_version=combo.settings_version)
 
     @app.post("/api/staff/requests/<rid>/reject")
     @require("staff")
+    @serialize_review
     def reject(rid):
         s = state()
         reject_request(s.versions, account(), rid, (request.get_json(silent=True) or {}).get("reason") or "")
         s.mirror_request(rid)
+        s.record_audit(account(), "reject", rid, "駁回變更")
         return jsonify(status="rejected")
 
     @app.post("/api/staff/push-orders")
@@ -545,9 +711,11 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         vid = body.get("visit_id")
         if vid not in s.visits:
             raise KeyError(vid)
-        changed = push_orders(s.visits[vid], body.get("exam_ids") or [], notifier=s.notifier)
-        s.mirror_visit(vid)
-        s.mirror_notifications(s.visits[vid].user_id)
+        visit = s.visits[vid]
+        with visit.lock:
+            changed = push_orders(visit, body.get("exam_ids") or [], notifier=s.notifier)
+            s.mirror_visit(vid)
+            s.mirror_notifications(visit.user_id)
         return jsonify(changed=changed)
 
     return app

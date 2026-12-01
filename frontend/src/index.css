@@ -5025,3 +5025,69 @@ textarea {
     min-width: 16rem;
   }
 }
+
+/* D-067：通知放在可捲動內容頂部，保留固定求助列及其操作空間。 */
+.patient-notification {
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 0.75rem;
+}
+
+.patient-notification p {
+  flex: 1 1 9rem;
+  overflow-wrap: anywhere;
+}
+
+.patient-notification .btn-plain {
+  margin-inline-start: auto;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* 模型設定：摘要可隨字級換行，核取方塊和文字共享點擊範圍。 */
+.settings-summary {
+  max-width: 40rem;
+  margin-bottom: 1rem;
+}
+
+.settings-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem 1rem;
+  margin: .75rem 0 0;
+}
+
+.settings-summary dt { color: var(--text-secondary); }
+.settings-summary dd { margin: .125rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.settings-tools { margin: 1rem 0 0; min-width: 0; border: 0; }
+.settings-tools label {
+  display: flex;
+  gap: .625rem;
+  align-items: center;
+  min-height: 32px;
+  width: fit-content;
+}
+
+.settings-tools input[type=checkbox] {
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+/* D-067：窄視窗和大字級時，長表格只在卡片內捲動。 */
+.admin-main { min-width: 0; }
+.admin-table-wrap { max-width: 100%; overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; color: var(--text-primary); }
+.admin-table :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  padding: .7rem .85rem;
+  border-bottom: 1px solid var(--separator);
+  overflow-wrap: anywhere;
+}
+.admin-table th { font-weight: 600; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.alert-card .btn-tinted { align-self: flex-start; }

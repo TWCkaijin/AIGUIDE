@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from threading import RLock
 
 from rules.notify import NotificationCenter
 
@@ -30,6 +31,8 @@ class Visit:
                  registered_exams: Collection[str] = ()):
         self.patient_id = patient_id
         self.user_id = user_id
+        self.lock = RLock()  # 同一就醫的規劃與完成可由病人、站務同時送出。
+        self.timings: list[dict] = []
         self._orders: list[str] = list(orders)
         self._registered = frozenset(registered_exams)
         self.log: list[tuple[str, float]] = []
@@ -37,6 +40,8 @@ class Visit:
         self.confirmed = False  # D-049：AI 規劃成功發布後才為 True，今日行程才顯示
         self.purpose = "regular"  # D-062：regular／military，由規則程式從今日事務判斷
         self.last_station: str | None = None  # D-057/D-058：最近一次發布的下一站
+        self.route_node_ids: tuple[str, ...] = ()  # D-067：到目前下一站的最近一次發布路線
+        self.route_data_version: str | None = None
         self.queue_numbers: dict[str, str] = {}  # D-057：本次就醫隨機產生的目前叫號
 
     @property

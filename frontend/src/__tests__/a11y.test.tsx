@@ -34,7 +34,7 @@ describe('無障礙檢查(axe)', () => {
     })
   }
 
-  const ALL = ['部門資訊', '部門更新審核', '模型設定', '模型設定簽核', '版本紀錄']
+  const ALL = ['部門資訊', '部門更新審核', '模型設定', '模型設定簽核', '版本紀錄', '指標', '站點登錄', '通知紀錄', '操作紀錄']
   for (const tab of ALL) {
     it(`後台 ${tab}`, async () => {
       const { container } = renderWithApp(<AppRoutes />, { route: '/admin', session: staffSession('nursing_admin', ALL) })

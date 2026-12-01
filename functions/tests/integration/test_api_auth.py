@@ -17,10 +17,10 @@ def test_tc_api_02_wrong_code(env, mock_ids):
 
 def test_tc_api_03_staff_login_tabs(env, test_code):
     expected = {
-        "E10231": ["部門資訊", "部門更新審核", "模型設定", "模型設定簽核", "版本紀錄"],
-        "E20884": ["部門資訊"],
-        "E30572": ["求助通報"],
-        "E30619": ["求助通報", "代填今日事務"],
+        "E10231": ["部門資訊", "部門更新審核", "模型設定", "模型設定簽核", "版本紀錄", "指標", "站點登錄", "通知紀錄", "操作紀錄"],
+        "E20884": ["部門資訊", "站點登錄"],
+        "E30572": ["求助通報", "站點登錄"],
+        "E30619": ["求助通報", "代填今日事務", "站點登錄"],
     }
     for account_id, tabs in expected.items():
         r = env.client.post("/api/staff/login", json={"account_id": account_id, "code": test_code})

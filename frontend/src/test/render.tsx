@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { AppProvider } from '../AppContext'
 import type { Api, PlanResult, Session } from '../types'
-import { ME, STATIC } from './fixtures'
+import { ME, SETTINGS, STATIC } from './fixtures'
 
 export const PATIENT: Session = { kind: 'patient', idToken: 'id-token', uid: 'MOCK-TEST01' }
 
@@ -17,6 +17,9 @@ export function makeApi(overrides: Partial<Record<keyof Api, unknown>> = {}): Ap
     login: vi.fn().mockResolvedValue({ token: 'custom-token' }),
     staffLogin: vi.fn().mockResolvedValue({ token: 'custom-token', role: 'nursing_station', tabs: ['求助通報'], department: null }),
     me: vi.fn().mockResolvedValue(ME),
+    notifications: vi.fn().mockResolvedValue({ notifications: [] }),
+    dismissNotification: vi.fn().mockResolvedValue({ ok: true }),
+    staffNotifications: vi.fn().mockResolvedValue({ notifications: [] }),
     staticData: vi.fn().mockResolvedValue(STATIC),
     createVisit: vi.fn().mockResolvedValue({ visit_id: 'VISIT-MOCK-TEST01' }),
     plan: vi.fn(),
@@ -24,8 +27,14 @@ export function makeApi(overrides: Partial<Record<keyof Api, unknown>> = {}): Ap
     complete: vi.fn(),
     proxyPlan: vi.fn(),
     help: vi.fn().mockResolvedValue({ alert_id: 'HELP-1' }),
-    helpAlerts: vi.fn().mockResolvedValue({ alerts: [] }),
+    helpAlerts: vi.fn().mockResolvedValue({ alerts: [], resolved: [] }),
+    resolveHelp: vi.fn().mockResolvedValue({ ok: true }),
+    audit: vi.fn().mockResolvedValue({ entries: [] }),
+    metrics: vi.fn().mockResolvedValue({ indicator_a: [], indicator_b: { rate_percent: null, numerator: 0, denominator: 0, missing_log_count: 0 } }),
+    visits: vi.fn().mockResolvedValue({ visits: [] }),
+    stationComplete: vi.fn().mockResolvedValue({ ok: true }),
     demoExamples: vi.fn().mockResolvedValue({ examples: [] }),
+    settings: vi.fn().mockResolvedValue(SETTINGS),
     requests: vi.fn().mockResolvedValue({ active: { data_version: 'v1', settings_version: 's1' }, requests: [] }),
     submitSettings: vi.fn().mockResolvedValue({ request_id: 'CR-1' }),
     submitDataChange: vi.fn().mockResolvedValue({ request_id: 'CR-2' }),

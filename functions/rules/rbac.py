@@ -27,7 +27,7 @@ class Account:
 
 def visible_tabs(account: Account) -> list[str]:
     if account.role == "department":
-        return ["部門資訊"]
+        return ["部門資訊", "站點登錄"]
     if account.role == "nursing_admin":
         tabs = ["部門資訊"]
         if "review" in account.permissions:
@@ -35,12 +35,12 @@ def visible_tabs(account: Account) -> list[str]:
         tabs.append("模型設定")
         if "approve" in account.permissions:
             tabs.append("模型設定簽核")
-        tabs.append("版本紀錄")
+        tabs.extend(["版本紀錄", "指標", "站點登錄", "通知紀錄", "操作紀錄"])
         return tabs
     if account.role == "nursing_station":
-        return ["求助通報"]
+        return ["求助通報", "站點登錄"]
     if account.role == "service_desk":
-        return ["求助通報", "代填今日事務"]
+        return ["求助通報", "代填今日事務", "站點登錄"]
     return []
 
 
@@ -54,6 +54,10 @@ def authorize(account: Account, action: str, *, department: str | None = None) -
         "settings_edit": admin,
         "settings_approve": admin and "approve" in account.permissions,
         "version_history": admin,
+        "metrics": admin,
+        "notifications": admin,
+        "audit": admin,
+        "station_complete": True,  # 上方已核對四種受允許的員工角色
         "help_alerts": account.role in ("nursing_station", "service_desk"),
         "proxy_entry": account.role == "service_desk",
         "push_orders": admin and "simulate" in account.permissions,
@@ -70,6 +74,8 @@ def submit_data_change(store: VersionStore, account: Account, patch: dict, *, de
 
 def submit_settings_change(store: VersionStore, account: Account, changes: dict) -> str:
     authorize(account, "settings_edit")
+    if "flow" in changes:
+        store.validate_flow(changes["flow"])
     return store.submit_settings_change(account.id, changes)
 
 
