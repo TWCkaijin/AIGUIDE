@@ -43,6 +43,33 @@ class Visit:
         self.route_node_ids: tuple[str, ...] = ()  # D-067：到目前下一站的最近一次發布路線
         self.route_data_version: str | None = None
         self.queue_numbers: dict[str, str] = {}  # D-057：本次就醫隨機產生的目前叫號
+        self.last_plan: dict | None = None  # D-068：最近一次的規劃結果，供病人端同步(含服務台代填)
+
+    def state(self) -> dict:
+        """D-068：完整狀態，供寫入 Firestore(不含巢狀陣列)。"""
+        return {
+            "patient_id": self.patient_id, "user_id": self.user_id, "orders": list(self._orders),
+            "log": [{"step": a, "at": b} for a, b in self.log], "today_text": self.today_text,
+            "confirmed": self.confirmed, "purpose": self.purpose, "last_station": self.last_station,
+            "route_node_ids": list(self.route_node_ids), "route_data_version": self.route_data_version,
+            "queue_numbers": dict(self.queue_numbers), "last_plan": self.last_plan,
+            "timings": [{"from": t["segment"][0], "to": t["segment"][1], "start": t["start"], "end": t["end"]}
+                        for t in self.timings],
+        }
+
+    def load_state(self, d: dict) -> None:
+        self._orders = list(d.get("orders", self._orders))
+        self.log = [(x["step"], x["at"]) for x in d.get("log", [])]
+        self.today_text = d.get("today_text")
+        self.confirmed = bool(d.get("confirmed", False))
+        self.purpose = d.get("purpose", "regular")
+        self.last_station = d.get("last_station")
+        self.route_node_ids = tuple(d.get("route_node_ids", ()))
+        self.route_data_version = d.get("route_data_version")
+        self.queue_numbers = dict(d.get("queue_numbers", {}))
+        self.last_plan = d.get("last_plan")
+        self.timings = [{"segment": (t["from"], t["to"]), "start": t["start"], "end": t["end"]}
+                        for t in d.get("timings", [])]
 
     @property
     def orders(self) -> tuple[str, ...]:

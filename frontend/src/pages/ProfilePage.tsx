@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
-import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
+import { InlineMessage, SkeletonCard } from '../components/ui'
 import { setPref, usePrefs, type Accent, type Size, type Theme } from '../prefs'
 import type { Me } from '../types'
 
@@ -70,12 +70,11 @@ function PrefsCard() {
 }
 
 export function ProfilePage() {
-  const { api, logout, stationId, staticData, plan } = useApp()
+  const { api, logout, stationId, staticData } = useApp()
   const navigate = useNavigate()
   const [me, setMe] = useState<Me | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [showAllSteps, setShowAllSteps] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -99,14 +98,6 @@ export function ProfilePage() {
 
   const currentStation = stationId ? staticData?.stations.find((s) => s.id === stationId)?.name ?? null : null
   const initial = me?.name ? me.name.trim().slice(0, 1) : '病'
-  const published = plan?.status === 'published' ? plan : null
-  const doneCount = me ? me.itinerary.filter((s) => s.done).length : 0
-  const currentStep = me
-    ? (me.itinerary.find((s) => !s.done && published?.next_station && s.station_name === published.next_station.name) ??
-       me.itinerary.find((s) => !s.done) ??
-       null)
-    : null
-
   return (
     <div className="profile-page">
       <h1 className="large-title">使用者資訊</h1>
@@ -151,52 +142,6 @@ export function ProfilePage() {
                 </dl>
               </div>
 
-              <div className="profile-section">
-                <h2 className="section-header">今日行程</h2>
-                {me.itinerary.length === 0 ? (
-                  <EmptyState icon="list" description="目前沒有已安排的今日行程。" />
-                ) : (
-                  <div className="grouped-card profile-itinerary-card">
-                    <div className="profile-itinerary-summary">
-                      <div className="profile-itinerary-stats">
-                        <span className="profile-itinerary-current">
-                          {currentStep ? `目前站：${currentStep.name}（${currentStep.station_name}）` : '目前站：已全部完成'}
-                        </span>
-                        <span className="profile-itinerary-count">
-                          已完成 {doneCount}／共 {me.itinerary.length} 站
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-tinted profile-itinerary-toggle"
-                        aria-expanded={showAllSteps}
-                        onClick={() => setShowAllSteps((v) => !v)}
-                      >
-                        <span>{showAllSteps ? '收合清單' : '展開完整清單'}</span>
-                        <Icon
-                          name="chevronDown"
-                          size={16}
-                          className={showAllSteps ? 'profile-toggle-chevron profile-toggle-chevron-open' : 'profile-toggle-chevron'}
-                        />
-                      </button>
-                    </div>
-                    <div className="profile-itinerary-list-wrap" data-open={showAllSteps ? 'true' : 'false'}>
-                      <ul className="grouped-list">
-                        {me.itinerary.map((s) => (
-                          <li key={s.step_id} data-testid={`step-${s.step_id}`} className="grouped-list-item">
-                            <span>
-                              <strong>{s.name}</strong>（{s.station_name}）
-                            </span>
-                            <span className={s.done ? 'pill pill-success' : 'pill pill-neutral'}>
-                              {s.done ? '已完成' : '尚未完成'}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                )}
-              </div>
             </>
           ) : null}
 

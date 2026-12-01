@@ -47,6 +47,7 @@ def test_tc_read_02_me_done(env, mock_ids):
     state = env.client.application.config["STATE_GETTER"]()
     state.visits[vid].complete_step("STEP_REGISTRATION", 1.0)
     state.visits[vid].confirmed = True  # D-049：模擬已經 AI 確認
+    state.mirror_visit(vid)  # D-068：進度以 store 為準，直接改記憶體後要寫回
     items = env.client.get("/api/me", headers=h).get_json()["itinerary"]
     done = {s["step_id"]: s["done"] for s in items}
     assert done["STEP_REGISTRATION"] is True

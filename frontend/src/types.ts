@@ -158,6 +158,8 @@ export interface Api {
   replan(visitId: string, supplement: string, startNode?: string): Promise<PlanResult>
   /** D-058：確認已抵達／完成目前的下一站，回傳下一站規劃(或 all_done) */
   complete(visitId: string): Promise<PlanResult>
+  /** D-068：這次就醫最近一次的規劃結果(含服務台代填)；沒有時 status=none */
+  currentPlan(visitId: string): Promise<PlanResult>
   proxyPlan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
   help(location?: unknown): Promise<{ alert_id: string; landmark?: Landmark | null }>
   helpAlerts(includeResolved?: boolean): Promise<{ alerts: HelpAlert[]; resolved?: ResolvedAlert[] }>

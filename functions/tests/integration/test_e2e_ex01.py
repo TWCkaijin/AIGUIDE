@@ -38,6 +38,7 @@ def test_tc_ex_01_full_flow(make_env, mock_ids):
     state = env.client.application.config["STATE_GETTER"]()
     state.visits[vid].complete_step("STEP_REGISTRATION", 1.0)
     state.visits[vid].complete_step("STEP_CONSULT", 2.0)
+    state.mirror_visit(vid)  # D-068：進度以 store 為準
 
     # 第 1～3 步：AI 先選「領藥」被擋下並記錄一筆錯誤，重新產生後選「抽血」發布
     r = env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "看診後抽血", "start_node": CLINIC})
@@ -53,6 +54,7 @@ def test_tc_ex_01_full_flow(make_env, mock_ids):
 
     # 第 4 步：抽血完成後引導至報告等候區，候選仍沒有「領藥」
     state.visits[vid].complete_step("STEP_BLOOD_DRAW", 3.0)
+    state.mirror_visit(vid)
     r = env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "看診後抽血"})
     body = r.get_json()
     assert body["status"] == "published" and body["next_station"]["name"] == "報告等候區"

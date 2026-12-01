@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import type { Me } from '../types'
+import { PlanSync } from './PlanSync'
 import { HelpButton } from './HelpButton'
 import { NotificationBanners } from './NotificationBanners'
 import { ClientLogo } from './Brand'
@@ -43,6 +44,7 @@ export function PatientLayout() {
   return (
     <div className="patient-viewport">
       <div className="app" data-scrolled={scrolled ? 'true' : 'false'}>
+        <PlanSync />
         <header className="topbar">
           <HelpButton
             trailing={

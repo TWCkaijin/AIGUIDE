@@ -110,6 +110,7 @@ class _State:
 
     def get_or_create_visit(self, mock_id: str) -> tuple[str, Visit]:
         vid = self.visit_id(mock_id)
+        self.sync_visit(vid)
         if vid not in self.visits:
             exams = (self.raw.get("exams") or {}).get("exam_items", [])
             self.visits[vid] = Visit(patient_id=mock_id, user_id=mock_id,
@@ -121,13 +122,26 @@ class _State:
 
     def mirror_visit(self, vid: str) -> None:
         v = self.visits[vid]
-        self.store.set("visits", vid, {"visit_id": vid, "patient_id": v.patient_id, "user_id": v.user_id,
-                                       "orders": list(v.orders), "log": [{"step": a, "at": b} for a, b in v.log],  # Firestore 不允許巢狀陣列
-                                       "today_text": v.today_text, "purpose": v.purpose,
-                                       "timings": [{"from": t["segment"][0], "to": t["segment"][1],
-                                                    "start": t["start"], "end": t["end"]} for t in v.timings],
-                                       "route_node_ids": list(v.route_node_ids),
-                                       "route_data_version": v.route_data_version})
+        self.store.set("visits", vid, {"visit_id": vid, **v.state()})
+
+    def sync_visit(self, vid: str) -> None:
+        """D-068：就醫進度以 Firestore 為準；每次存取前先讀回最新狀態(換執行個體也不遺失)。"""
+        doc = self.store.get("visits", vid)
+        if doc is None or doc.get("patient_id") not in self.patients:
+            return
+        visit = self.visits.get(vid)
+        if visit is None:
+            exams = (self.raw.get("exams") or {}).get("exam_items", [])
+            visit = Visit(patient_id=doc["patient_id"], user_id=doc["user_id"], orders=doc.get("orders", ()),
+                          registered_exams=[x["id"] for x in exams])
+            self.visits[vid] = visit
+        with visit.lock:
+            visit.load_state(doc)
+
+    def sync_all(self) -> None:
+        for doc in self.store.list("visits"):
+            if doc.get("visit_id"):
+                self.sync_visit(doc["visit_id"])
 
     def mirror_notifications(self, user_id: str) -> None:
         with self._notification_mirror_lock:
@@ -135,6 +149,7 @@ class _State:
                 self.store.set(f"notifications/{user_id}/items", n.id, asdict(n))
 
     def notify_route_changes(self, old, new) -> None:
+        self.sync_all()
         for vid, visit in list(self.visits.items()):
             need = bool(self.patients[visit.patient_id].get("accessibility_need"))
             with visit.lock:
@@ -419,6 +434,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                         walk_minutes_estimate=out["walk_minutes_estimate"],
                         total_minutes_estimate=out["total_minutes_estimate"],
                         show_help_button=help_prompt(out)["show_button"])
+            visit.last_plan = dict(body)  # D-068
+            s.mirror_visit(vid)
         else:
             fb = result.fallback if result.fallback is not None else fallback("out_of_scope")
             body["fallback"] = {"kind": fb.kind, "text": fb.text, "route_node_ids": fb.route_node_ids,
@@ -427,6 +444,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
 
     def own_visit(vid: str):
         s = state()
+        s.sync_visit(vid)
         visit = s.visits.get(vid)
         if visit is None:
             raise KeyError(vid)
@@ -510,8 +528,21 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             resp = run_planning(vid, visit, visit.today_text or "", None, visit.purpose)
         body = resp.get_json() if hasattr(resp, "get_json") else None
         if body and body.get("status") == "no_candidates":
-            return jsonify(status="all_done", message="今日行程已全部完成，辛苦了！")
+            done = {"status": "all_done", "message": "今日行程已全部完成，辛苦了！",
+                    "plan_id": f"DONE-{len(visit.completed)}"}
+            with visit.lock:
+                visit.last_plan = dict(done)
+                s.mirror_visit(vid)
+            return jsonify(done)
         return resp
+
+    @app.get("/api/visits/<vid>/current-plan")
+    @require("patient")
+    def current_plan(vid):
+        """D-068：這次就醫最近一次的規劃結果(含服務台代填)，病人端輪詢用。"""
+        visit = own_visit(vid)
+        with visit.lock:
+            return jsonify(visit.last_plan or {"status": "none"})
 
     @app.post("/api/visits/<vid>/replan")
     @require("patient")
@@ -547,6 +578,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     def staff_metrics():
         authorize(account(), "metrics")
         s = state()
+        s.sync_all()
         return jsonify(metrics_snapshot(list(s.visits.values()), s.versions.static()))
 
     @app.get("/api/staff/visits")
@@ -555,6 +587,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         authorize(account(), "station_complete")
         s = state()
         static = s.versions.static()
+        s.sync_all()
         summaries = []
         for vid, visit in list(s.visits.items()):
             with visit.lock:
@@ -568,6 +601,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         acc = account()
         authorize(acc, "station_complete")
         s = state()
+        s.sync_visit(vid)
         visit = s.visits[vid]
         body = request.get_json(silent=True)
         if not isinstance(body, dict) or not isinstance(body.get("station_id"), str):
@@ -709,6 +743,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         s, body = state(), request.get_json(silent=True) or {}
         authorize(account(), "push_orders")
         vid = body.get("visit_id")
+        s.sync_visit(vid)
         if vid not in s.visits:
             raise KeyError(vid)
         visit = s.visits[vid]
