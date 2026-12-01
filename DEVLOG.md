@@ -400,3 +400,4 @@
 - 線上登入第一次 500：執行用服務帳號缺 `roles/iam.serviceAccountTokenCreator`(簽自訂憑證)，已授權後恢復。
 - WIF：pool `github-pool`、provider `github-provider`(限 TWCkaijin/AIGUIDE)、服務帳號 `github-deployer`；GitHub 變數 WIF_PROVIDER、WIF_SERVICE_ACCOUNT、FIREBASE_API_KEY(公開值)。工作流程 `.github/workflows/deploy.yml`。
 - 線上測試碼是另外產生的隨機 8 碼(不是本機的)，存在 Secret Manager。
+- 線上換憑證失敗(CONFIGURATION_NOT_FOUND)：專案尚未啟用 Firebase Authentication，已以 API 執行 initializeAuth；之後換憑證與 /api/me 正常。FirestoreStore 改延後建立連線，CI 部署成功(run 46664458025)。
