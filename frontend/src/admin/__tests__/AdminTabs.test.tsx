@@ -95,6 +95,45 @@ describe('後台分頁', () => {
     expect(api.approve).toHaveBeenCalledWith('CR-1')
   })
 
+  it('TC-UI-40 自己送的申請：核准、駁回停用並說明；別人送的照常可按', async () => {
+    const requests = {
+      active: { data_version: 'v1', settings_version: 's1' },
+      requests: [
+        { id: 'CR-1', kind: 'data', submitter: 'STAFF-X', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [] },
+        { id: 'CR-2', kind: 'data', submitter: 'STAFF-DEPT-LAB', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [] },
+      ],
+    }
+    renderWithApp(<AdminApp />, { session: staffSession('nursing_admin', ALL), api: makeApi({ requests: vi.fn().mockResolvedValue(requests) }) })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: '部門更新審核' }))
+    const own = await screen.findByTestId('request-CR-1')
+    expect(within(own).getByRole('button', { name: '核准' })).toBeDisabled()
+    expect(within(own).getByRole('button', { name: '駁回' })).toBeDisabled()
+    expect(within(own).getByText('這是您自己送出的申請，需由另一位人員處理。')).toBeInTheDocument()
+    const other = screen.getByTestId('request-CR-2')
+    expect(within(other).getByRole('button', { name: '核准' })).toBeEnabled()
+  })
+
+  it('TC-UI-41 申請內容先顯示白話摘要，原始 JSON 收在「原始內容」', async () => {
+    const requests = {
+      active: { data_version: 'v1', settings_version: 's1' },
+      requests: [
+        { id: 'CR-1', kind: 'data', submitter: 'A', payload: { edges: { E1: { open: false } } }, status: 'pending', history: [] },
+        { id: 'CR-2', kind: 'settings', submitter: 'A', payload: { checker_mode: 'both', retry_limit: 2 }, status: 'pending', history: [] },
+      ],
+    }
+    renderWithApp(<AdminApp />, { session: staffSession('nursing_admin', ALL), api: makeApi({ requests: vi.fn().mockResolvedValue(requests) }) })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: '部門更新審核' }))
+    const d = await screen.findByTestId('request-CR-1')
+    expect(within(d).getByText('測試掛號櫃檯 ↔ 測試一樓大廳：暫停開放')).toBeInTheDocument()
+    expect(within(d).getByText('原始內容')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: '模型設定簽核' }))
+    const s = await screen.findByTestId('request-CR-2')
+    expect(within(s).getByText('檢查者模式：兩者都用')).toBeInTheDocument()
+    expect(within(s).getByText('重試上限：2')).toBeInTheDocument()
+  })
+
   it('部門資訊：送出本部門的路段開放狀態變更', async () => {
     const { api } = renderWithApp(<AdminApp />, { session: staffSession('department', ['部門資訊'], '檢驗科') })
     const user = userEvent.setup()

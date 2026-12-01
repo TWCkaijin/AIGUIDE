@@ -22,7 +22,8 @@ SETTING_FIELDS = ("prompts", "flow", "checker_mode", "model", "retry_limit", "to
 
 
 class SelfApprovalError(PermissionError):
-    pass
+    def __str__(self):
+        return "不能審核自己送出的申請"  # TC-API-19：不要只回帳號代號
 
 
 class NotPending(ValueError):

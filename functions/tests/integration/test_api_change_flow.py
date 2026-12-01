@@ -52,3 +52,12 @@ def test_tc_api_16_push_orders(env, mock_ids):
     assert r.status_code == 200
     notes = env.store.list(f"notifications/{mock_ids['黃宜蓁']}/items")
     assert [n["text"] for n in notes] == ["今日行程已更新，請確認下一站"]
+
+
+def test_tc_api_19_self_approval_message(env):
+    r = env.client.post("/api/staff/settings-changes", headers=env.staff("STAFF-ADMIN-01"),
+                        json={"changes": {"checker_mode": "both"}})
+    rid = r.get_json()["request_id"]
+    r = env.client.post(f"/api/staff/requests/{rid}/approve", headers=env.staff("STAFF-ADMIN-01"))
+    assert r.status_code == 403
+    assert r.get_json()["error"] == "不能審核自己送出的申請"

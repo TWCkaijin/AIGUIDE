@@ -2197,3 +2197,5 @@ textarea {
   .fp-edge { stroke: var(--text-primary); }
   .fp-name, .fp-note, .fp-tag { fill: var(--text-primary); }
 }
+
+.summary-list { list-style: none; margin: 0 0 var(--space-3, 12px); padding: 0; display: grid; gap: 4px; font-size: 15px; }

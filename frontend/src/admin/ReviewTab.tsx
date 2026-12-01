@@ -1,7 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../AppContext'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
-import type { ChangeRequest } from '../types'
+import type { ChangeRequest, StaticData } from '../types'
+
+const MODE_LABEL: Record<string, string> = { rules: '只用規則程式', agent: '只用專用 Agent', both: '兩者都用' }
+
+/** 白話摘要；看不懂的欄位不猜，只留在原始內容(ui-design.md 10.8)。 */
+function summarize(req: ChangeRequest, data: StaticData | null): string[] {
+  const p = req.payload as Record<string, unknown>
+  const lines: string[] = []
+  if (req.kind === 'data') {
+    const edges = (p.edges ?? {}) as Record<string, { open?: boolean }>
+    const name = (id: string) => data?.nodes.find((n) => n.id === id)?.name ?? id
+    for (const [id, v] of Object.entries(edges)) {
+      const e = data?.edges.find((x) => x.id === id)
+      if (typeof v?.open !== 'boolean') continue
+      lines.push(`${e ? `${name(e.from)} ↔ ${name(e.to)}` : id}：${v.open ? '開放' : '暫停開放'}`)
+    }
+  } else {
+    if (typeof p.checker_mode === 'string') lines.push(`檢查者模式：${MODE_LABEL[p.checker_mode] ?? p.checker_mode}`)
+    if (p.retry_limit !== undefined) lines.push(`重試上限：${String(p.retry_limit)}`)
+  }
+  return lines
+}
 
 interface Props {
   kind: 'data' | 'settings'
@@ -9,7 +30,9 @@ interface Props {
 }
 
 function Row({ req, onDone }: { req: ChangeRequest; onDone: () => void }) {
-  const { api } = useApp()
+  const { api, session, staticData } = useApp()
+  const own = session?.kind === 'staff' && session.uid === req.submitter
+  const summary = summarize(req, staticData)
   const [reason, setReason] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -38,7 +61,18 @@ function Row({ req, onDone }: { req: ChangeRequest; onDone: () => void }) {
       </div>
 
       <div className="review-card-body">
-        <pre className="payload-pre">{JSON.stringify(req.payload, null, 2)}</pre>
+        {summary.length > 0 && (
+          <ul className="summary-list">
+            {summary.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        )}
+        <details>
+          <summary className="footnote">原始內容</summary>
+          <pre className="payload-pre">{JSON.stringify(req.payload, null, 2)}</pre>
+        </details>
+        {own && <InlineMessage tone="status">這是您自己送出的申請，需由另一位人員處理。</InlineMessage>}
 
         <div className="field">
           <label htmlFor={`reason-${req.id}`}>駁回理由</label>
@@ -51,13 +85,13 @@ function Row({ req, onDone }: { req: ChangeRequest; onDone: () => void }) {
         </div>
 
         <div className="review-actions">
-          <button type="button" className="btn-filled" disabled={busy} onClick={() => void act(() => api.approve(req.id))}>
+          <button type="button" className="btn-filled" disabled={busy || own} onClick={() => void act(() => api.approve(req.id))}>
             核准
           </button>
           <button
             type="button"
             className="btn-tinted"
-            disabled={busy}
+            disabled={busy || own}
             onClick={() => {
               if (!reason.trim()) return setMessage('請填寫駁回理由')
               void act(() => api.reject(req.id, reason.trim()))
