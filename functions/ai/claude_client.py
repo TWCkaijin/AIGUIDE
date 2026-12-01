@@ -90,9 +90,19 @@ def call_model(sdk, request: dict) -> tuple[str | None, str]:
     return text, resp.stop_reason
 
 
+def make_ssl_context():
+    """D-046：用 certifi 憑證包，不用 SDK 預設的 truststore(macOS 本機 Emulator 會 Segmentation fault)。"""
+    import ssl
+
+    import certifi
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def default_sdk(api_key: str):
     import anthropic
-    return anthropic.Anthropic(api_key=api_key, max_retries=0)  # 重試只由 R-ORCH 計算(D-011、D-044)
+    import httpx2
+    http_client = httpx2.Client(verify=make_ssl_context(), timeout=httpx2.Timeout(600.0, connect=5.0))
+    return anthropic.Anthropic(api_key=api_key, max_retries=0, http_client=http_client)  # 重試只由 R-ORCH 計算(D-011、D-044)
 
 
 class ClaudePlannerClient:

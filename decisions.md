@@ -749,3 +749,13 @@
   - 叫號資料是靜態檔案，不會隨時間變動；(b)(c) 在不需要叫號的站點也顯示「暫無資料」(D-034 已知限制)。
   - 站點完成登錄、醫囑推送的前端操作畫面不在階段 9 範圍(病人端沒有這類畫面，後端 API 亦未接上)。
   - 服務台送出前看不到病人姓名，輸錯模擬身分(但格式與名單相符)時會替別人規劃，只能事後核對姓名；不在名單內則回覆查無此人。
+
+---
+
+## D-046 呼叫 Claude API 的 TLS 憑證來源改用 certifi
+
+- **對應**：D-044；design.md 7.4(本機 Emulator)；tasks.md 階段 7、10
+- **日期**：2026-12-01
+- **決定**：`default_sdk` 建立 Anthropic 客戶端時，明確傳入以 `certifi` 憑證包建立的 `ssl` 設定，不使用 SDK 預設的 `truststore`(作業系統憑證庫)。
+- **原因(實測)**：在 macOS 上用 Firebase Functions Emulator 執行真實 AI 呼叫時，Python 工作行程在 `truststore` 驗證憑證時發生 Segmentation fault，整個 worker 結束，前端收到 500(`ECONNRESET`)。直接用 Flask 測試客戶端呼叫則不會發生；雲端環境(Linux)不受影響。
+- **已知限制**：公司或學校網路若在 HTTPS 中插入自簽憑證(內容檢查代理)，`certifi` 不認得該憑證，呼叫會失敗；原型不處理，需要時另做決定。
