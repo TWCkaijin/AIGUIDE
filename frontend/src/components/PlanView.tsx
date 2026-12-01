@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useApp } from '../AppContext'
 import { withMinutes } from '../format'
 import type { PlanResult } from '../types'
@@ -25,7 +26,7 @@ function RouteList({ ids }: { ids: string[] }) {
         const isEnd = i === ids.length - 1
 
         return (
-          <li key={`${id}-${i}`} className="route-step">
+          <li key={`${id}-${i}`} className="route-step" style={{ '--stagger-i': i } as CSSProperties}>
             <span
               className={`route-dot ${isEnd ? 'route-dot-end' : isStart ? 'route-dot-start' : ''}`}
               aria-hidden="true"
@@ -139,8 +140,8 @@ export function PlanView({ plan }: { plan: PlanResult }) {
         )}
 
         {plan.explanation && (
-          <div className="bubble-row bubble-row-ai">
-            <div className="bubble bubble-ai">{plan.explanation}</div>
+          <div className="bubble-row bubble-row-ai bubble-enter">
+            <div className="bubble bubble-ai bubble-ai-reveal">{plan.explanation}</div>
             <div className="bubble-meta">
               <span className="badge">
                 <Icon name="sparkle" size={12} />

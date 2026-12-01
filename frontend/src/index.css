@@ -59,6 +59,22 @@
   --icon-grad-accent: linear-gradient(145deg, #2d8cff 0%, #0055cc 100%);
   --icon-grad-soft: linear-gradient(145deg, rgba(0, 102, 204, 0.16) 0%, rgba(0, 102, 204, 0.06) 100%);
 
+  /* v3 發表會等級材質、光暈與地圖語意變數 */
+  --glass-card: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-shadow: 0 24px 64px rgba(15, 23, 42, 0.14), 0 4px 16px rgba(0, 102, 204, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --aurora-1: rgba(0, 102, 204, 0.28);
+  --aurora-2: rgba(56, 189, 248, 0.24);
+  --aurora-3: rgba(99, 102, 241, 0.18);
+  --title-grad: linear-gradient(135deg, #1c1c1e 0%, #0052a3 58%, #0066cc 100%);
+  --map-slab: #f8f9fc;
+  --map-slab-border: rgba(60, 60, 67, 0.2);
+  --map-wall: #3a3a40;
+  --map-corridor: #b4b8c2;
+  --route-glow: rgba(0, 102, 204, 0.26);
+  --guide-accent: #0052a3;
+  --guide-glow: rgba(0, 102, 204, 0.36);
+
   /* 圓角與陰影 */
   --radius-card: 14px;
   --radius-btn: 12px;
@@ -131,6 +147,21 @@
 
     --icon-grad-accent: linear-gradient(145deg, #409cff 0%, #0a64d1 100%);
     --icon-grad-soft: linear-gradient(145deg, rgba(64, 156, 255, 0.24) 0%, rgba(64, 156, 255, 0.08) 100%);
+
+    --glass-card: rgba(28, 28, 32, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), 0 4px 18px rgba(64, 156, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --aurora-1: rgba(64, 156, 255, 0.34);
+    --aurora-2: rgba(56, 189, 248, 0.22);
+    --aurora-3: rgba(129, 140, 248, 0.24);
+    --title-grad: linear-gradient(135deg, #ffffff 0%, #98cbff 62%, #409cff 100%);
+    --map-slab: #161619;
+    --map-slab-border: rgba(255, 255, 255, 0.14);
+    --map-wall: #d1d1d6;
+    --map-corridor: #52525b;
+    --route-glow: rgba(64, 156, 255, 0.36);
+    --guide-accent: #7abaff;
+    --guide-glow: rgba(122, 186, 255, 0.48);
 
     --shadow-float: 0 16px 42px rgba(0, 0, 0, 0.6);
     --shadow-shell: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 16px 48px rgba(0, 0, 0, 0.65);
@@ -2199,3 +2230,1267 @@ textarea {
 }
 
 .summary-list { list-style: none; margin: 0 0 var(--space-3, 12px); padding: 0; display: grid; gap: 4px; font-size: 15px; }
+
+/* ==========================================================================
+   改版規格 v3：產品發表會等級視覺與動態 (ui-design.md 第 11 節、D-050～D-052)
+   - Apple 質感主軸＋改寫自 uiverse.io 風格之 MIT 元件（見根目錄 THIRD_PARTY.md）
+   - 全部色彩皆引用語意 CSS 變數，自動支援亮／暗色、高對比與減少透明度
+   - 尊重 prefers-reduced-motion：轉為平滑淡入或靜態呈現
+   ========================================================================== */
+
+/* ---- 頁面切換：平滑發表會轉場 ---- */
+.page-enter {
+  animation: keynote-page-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes keynote-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stagger-card {
+  animation: keynote-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-item {
+  animation: keynote-card-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 55ms);
+}
+
+@keyframes keynote-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---- 登入頁主視覺：流動極光背景＋玻璃擬態卡片 ---- */
+.login-keynote {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-grouped);
+}
+
+.aurora-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.aurora-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(68px);
+  opacity: 0.9;
+  will-change: transform;
+}
+
+.aurora-orb-1 {
+  width: 28rem;
+  height: 28rem;
+  top: -8rem;
+  left: -6rem;
+  background: radial-gradient(circle, var(--aurora-1) 0%, transparent 70%);
+  animation: aurora-drift-1 16s ease-in-out infinite alternate;
+}
+
+.aurora-orb-2 {
+  width: 26rem;
+  height: 26rem;
+  bottom: -8rem;
+  right: -6rem;
+  background: radial-gradient(circle, var(--aurora-2) 0%, transparent 70%);
+  animation: aurora-drift-2 19s ease-in-out infinite alternate;
+}
+
+.aurora-orb-3 {
+  width: 22rem;
+  height: 22rem;
+  top: 40%;
+  left: 55%;
+  background: radial-gradient(circle, var(--aurora-3) 0%, transparent 70%);
+  animation: aurora-drift-3 22s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift-1 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4rem, 3rem, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(2rem, 6rem, 0) scale(0.95);
+  }
+}
+
+@keyframes aurora-drift-2 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4rem, -3rem, 0) scale(1.15);
+  }
+  100% {
+    transform: translate3d(-2rem, -5rem, 0) scale(0.96);
+  }
+}
+
+@keyframes aurora-drift-3 {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.92);
+  }
+  50% {
+    transform: translate3d(-35%, -62%, 0) scale(1.1);
+  }
+  100% {
+    transform: translate3d(-62%, -42%, 0) scale(1);
+  }
+}
+
+.login-glass {
+  position: relative;
+  z-index: 1;
+  background: var(--glass-card);
+  backdrop-filter: saturate(180%) blur(28px);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 28px;
+  padding: 2.25rem 1.5rem 1.75rem;
+}
+
+.app-icon-keynote {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(0, 102, 204, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  animation: icon-float 5.5s ease-in-out infinite;
+}
+
+@keyframes icon-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.login-tagline {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accent-text);
+  margin-top: 0.35rem;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.login-footer-link {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--separator);
+  display: flex;
+  justify-content: center;
+}
+
+.portal-switch-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+  background: transparent;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+.portal-switch-link:hover {
+  background: var(--accent-tint);
+  transform: translateY(-1px);
+}
+
+.portal-switch-link:active {
+  transform: scale(0.98);
+}
+
+/* ---- UIverse 風格：浮動標籤輸入框 (FloatingField) ---- */
+.uv-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.uv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.uv-field-control {
+  position: relative;
+  background: var(--bg-elevated);
+  border-radius: 14px;
+  border: 1.5px solid var(--control-line);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  overflow: hidden;
+}
+
+.uv-field-control:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-tint);
+}
+
+.uv-input {
+  width: 100%;
+  min-height: 58px;
+  padding: 1.45rem 0.95rem 0.55rem;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.uv-input:focus {
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.uv-label {
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  pointer-events: none;
+  transform-origin: left top;
+  transition: top 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    font-size 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s ease;
+}
+
+.uv-input:focus + .uv-label,
+.uv-input:not(:placeholder-shown) + .uv-label {
+  top: 0.45rem;
+  transform: translateY(0);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  letter-spacing: 0.02em;
+}
+
+.uv-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 2.5px;
+  background: var(--accent);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.uv-input:focus ~ .uv-bar {
+  left: 0;
+  width: 100%;
+}
+
+.uv-field-hint {
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+  padding-inline: 0.35rem;
+}
+
+/* ---- UIverse 風格：帶光澤掃過效果的主要按鈕 (.btn-shimmer) ---- */
+.btn-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 6px 20px rgba(0, 102, 204, 0.26);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    filter 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -75%;
+  width: 48%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.14) 35%,
+    rgba(255, 255, 255, 0.46) 50%,
+    rgba(255, 255, 255, 0.14) 65%,
+    transparent 100%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  animation: btn-sheen-sweep 4.2s ease-in-out infinite;
+}
+
+.btn-shimmer:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(0, 102, 204, 0.34);
+  filter: brightness(1.04);
+}
+
+.btn-shimmer:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+@keyframes btn-sheen-sweep {
+  0%,
+  62% {
+    left: -75%;
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    left: 140%;
+    opacity: 0;
+  }
+}
+
+/* ---- UIverse 風格：軌道脈動載入動畫 (OrbitLoader) ---- */
+.uv-loader-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-card);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+}
+
+.uv-orbit {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uv-orbit-sm {
+  width: 24px;
+  height: 24px;
+}
+
+.uv-orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent-tint);
+  animation: orbit-spin 1.15s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+
+.uv-orbit-ring-inner {
+  inset: 6px;
+  border-top-color: transparent;
+  border-bottom-color: var(--accent-text);
+  border-left-color: var(--accent-tint);
+  animation: orbit-spin-reverse 0.95s linear infinite;
+}
+
+.uv-orbit-core {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--route-glow);
+  animation: core-breathe 1.4s ease-in-out infinite;
+}
+
+.uv-orbit-sm .uv-orbit-core {
+  width: 6px;
+  height: 6px;
+}
+
+.uv-loader-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.uv-loader-text {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.uv-pulse-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.uv-pulse-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: dot-bounce 1.2s ease-in-out infinite;
+}
+
+.uv-pulse-dots span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.uv-pulse-dots span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.skeleton-loader-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem 0.55rem;
+  border-bottom: 1px solid var(--separator);
+}
+
+.skeleton-loader-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes core-breathe {
+  0%,
+  100% {
+    transform: scale(0.82);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes dot-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-4px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+/* ---- 底部分頁列：滑動指示膠囊 (不重疊文字、200% 字級安全) ---- */
+.tabbar {
+  display: grid;
+  grid-template-columns: repeat(var(--tab-count, 5), minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  padding: 0.32rem 0.25rem max(0.38rem, env(safe-area-inset-bottom));
+}
+
+.tabbar-slider {
+  position: absolute;
+  top: 0.32rem;
+  bottom: max(0.38rem, env(safe-area-inset-bottom));
+  left: 0.25rem;
+  width: calc((100% - 0.5rem) / var(--tab-count, 5));
+  border-radius: 14px;
+  background: var(--accent-tint);
+  transform: translateX(calc(var(--tab-idx, 0) * 100%));
+  transition: transform 0.34s cubic-bezier(0.32, 1.15, 0.54, 1), opacity 0.2s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tabbar-slider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 26%;
+  right: 26%;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.tabbar-slider[data-visible='false'] {
+  opacity: 0;
+}
+
+.tabbar a {
+  position: relative;
+  z-index: 1;
+  border-radius: 14px;
+}
+
+.tabbar a.active .tabbar-icon-pill {
+  background: transparent;
+  transform: translateY(-1px) scale(1.06);
+}
+
+.tabbar-icon-pill {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tabbar-label {
+  display: block;
+}
+
+/* ---- UIverse 風格：滑動分段控制 (樓層切換) ---- */
+.uv-segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--seg-count, 3), minmax(0, 1fr));
+  gap: 0;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-fill);
+  overflow: hidden;
+}
+
+.segment-slider {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--seg-count, 3));
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-segment);
+  transform: translateX(calc(var(--seg-idx, 0) * 100%));
+  transition: transform 0.32s cubic-bezier(0.32, 1.12, 0.52, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.uv-segmented .segment-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+  transition: color 0.2s ease;
+}
+
+.uv-segmented .segment-btn[aria-pressed='true'] {
+  color: var(--accent-text);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---- AI 對話頁：歡迎畫面、範例問題卡片、AI 漸顯 ---- */
+.chat-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0.75rem 0 0.5rem;
+  animation: keynote-card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-welcome-hero {
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+  border-radius: 20px;
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+}
+
+.chat-welcome-emblem {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--icon-grad-accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px var(--route-glow);
+  animation: icon-float 4.5s ease-in-out infinite;
+}
+
+.chat-welcome-title {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  background: var(--title-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.chat-welcome-desc {
+  font-size: 0.9375rem;
+  color: var(--text-secondary);
+  max-width: 22rem;
+}
+
+.prompt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.prompt-section-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-inline: 0.35rem;
+}
+
+.prompt-grid {
+  list-style: none;
+  padding: 0.15rem 0 0.35rem;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.prompt-item {
+  flex: 1 1 10.5rem;
+  min-width: 0;
+  animation: keynote-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(80ms + var(--stagger-i, 0) * 65ms);
+}
+
+.prompt-card {
+  width: 100%;
+  min-height: 58px;
+  height: 100%;
+  padding: 0.85rem 0.95rem;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--separator);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  text-align: left;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.38;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    background-color 0.2s ease;
+}
+
+.prompt-card:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 12px 26px var(--route-glow);
+  filter: none;
+}
+
+.prompt-card:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.prompt-card-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.prompt-card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.prompt-card-arrow {
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.prompt-card:hover:not(:disabled) .prompt-card-arrow {
+  color: var(--accent-text);
+  transform: translateX(3px);
+}
+
+.bubble-enter {
+  animation: bubble-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bubble-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bubble-ai-reveal {
+  animation: ai-text-reveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ai-text-reveal {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0 round 12px);
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 0);
+    transform: translateY(0);
+  }
+}
+
+.ai-thinking-card {
+  width: 100%;
+}
+
+.plan-card {
+  animation: keynote-card-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.plan-hero {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.05);
+}
+
+.plan-hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--icon-grad-accent);
+}
+
+.route-step {
+  animation: keynote-card-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(90ms + var(--stagger-i, 0) * 65ms);
+}
+
+/* ---- 今日行程頁：逐項進場、目前步驟脈動光點、完成勾選描繪 ---- */
+.itinerary-item {
+  animation: keynote-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 75ms);
+}
+
+.timeline-marker-current {
+  position: relative;
+}
+
+.timeline-marker-current::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  opacity: 0;
+  animation: beacon-ripple 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes beacon-ripple {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.timeline-marker-done {
+  animation: check-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 75ms + 80ms);
+}
+
+.timeline-check-icon path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+  animation: check-stroke-draw 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 75ms + 140ms);
+}
+
+@keyframes check-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes check-stroke-draw {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- 醫院地圖 v3：控制列、可縮放拖曳視野、牆壁與走廊折線、逐步導覽 ---- */
+.map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem;
+  border-radius: 16px;
+  background: var(--glass-card);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border: 1px solid var(--separator);
+}
+
+.map-toolbar-cluster,
+.map-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.map-ctrl-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.7rem;
+  border-radius: 11px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+}
+
+.map-ctrl-btn:hover:not(:disabled) {
+  background: var(--bg-fill);
+  filter: none;
+}
+
+.map-ctrl-label {
+  font-size: 0.8125rem;
+}
+
+.map-zoom-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  background: var(--bg-fill);
+}
+
+.map-action-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  border-radius: 11px;
+}
+
+.map-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--separator);
+  background: var(--bg-elevated);
+  margin-bottom: 1rem;
+  padding: 0.5rem;
+  touch-action: none;
+  cursor: grab;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.05);
+}
+
+.map-viewport-dragging {
+  cursor: grabbing;
+}
+
+.map-viewport:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.map-stage {
+  transform-origin: center center;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.map-viewport-dragging .map-stage {
+  transition: none;
+}
+
+.map-viewport .floor-plan-card {
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--separator);
+}
+
+.map-viewport .floor-plan-card:last-child {
+  margin-bottom: 0;
+}
+
+/* SVG v3 建築底板、牆壁、走廊折線、路線描繪動畫 */
+.fp-slab {
+  fill: var(--map-slab);
+  stroke: var(--map-slab-border);
+  stroke-width: 1.5;
+}
+
+.fp-wall {
+  stroke: var(--map-wall);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.fp-corridor {
+  stroke: var(--map-corridor);
+  stroke-width: 3.5;
+  opacity: 0.85;
+}
+
+.fp-corridor-on-route {
+  stroke: var(--accent-tint);
+  stroke-width: 8;
+}
+
+.fp-route-glow {
+  stroke: var(--route-glow);
+  stroke-width: 12;
+  opacity: 0.7;
+  animation: route-glow-pulse 2.6s ease-in-out infinite;
+}
+
+.fp-route-polyline {
+  stroke: var(--accent);
+  stroke-width: 5.5;
+  stroke-dasharray: var(--route-len, 600);
+  stroke-dashoffset: 0;
+  animation: route-draw 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes route-draw {
+  from {
+    stroke-dashoffset: var(--route-len, 600);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes route-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.fp-guide-highlight,
+.fp-edge-guide-active {
+  stroke: var(--guide-accent);
+  stroke-width: 7.5;
+  filter: drop-shadow(0 0 6px var(--guide-glow));
+  animation: guide-segment-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes guide-segment-pulse {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fp-pulse-beacon {
+  fill: none;
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: svg-beacon-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.fp-pulse-here {
+  stroke: var(--accent);
+}
+
+.fp-pulse-dest {
+  stroke: var(--success);
+}
+
+.fp-pulse-guide {
+  stroke: var(--guide-accent);
+  stroke-width: 3;
+}
+
+.fp-ring-guide {
+  stroke: var(--guide-accent);
+  stroke-width: 3.5;
+}
+
+.fp-ring-start {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+  stroke-width: 2;
+}
+
+.fp-guide-node {
+  stroke: var(--guide-accent);
+  stroke-width: 3;
+}
+
+@keyframes svg-beacon-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+/* 逐步導覽面板 (TC-UI-46) */
+.map-guide-panel {
+  background: var(--glass-card);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1.5px solid var(--accent);
+  border-radius: 18px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); /* 固定在分頁列上方，不必捲動才看得到步驟 */
+  z-index: 5;
+  box-shadow: 0 12px 32px var(--route-glow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  animation: keynote-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.map-guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.map-guide-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.map-guide-progress {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-fill);
+  overflow: hidden;
+  min-width: 3rem;
+}
+
+.map-guide-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.map-guide-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.map-guide-text {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.map-guide-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.map-guide-nav button {
+  min-height: 44px;
+}
+
+/* ---- 高對比與減少透明度 (v3 補強) ---- */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-card: var(--bg-elevated);
+  }
+
+  .login-glass,
+  .map-toolbar,
+  .map-guide-panel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .chat-welcome-title {
+    background: none;
+    color: var(--text-primary);
+    -webkit-text-fill-color: var(--text-primary);
+  }
+
+  .fp-wall {
+    stroke: var(--text-primary);
+    stroke-width: 5;
+  }
+
+  .fp-corridor {
+    stroke: var(--text-secondary);
+  }
+
+  .uv-field-control,
+  .prompt-card,
+  .map-ctrl-btn,
+  .map-guide-panel,
+  .map-viewport {
+    border: 2px solid var(--control-line) !important;
+  }
+}
+
+/* ---- 減少動態效果 (v3 總覆蓋，D-051) ---- */
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb,
+  .app-icon-keynote,
+  .chat-welcome-emblem,
+  .uv-orbit-ring,
+  .uv-orbit-core,
+  .uv-pulse-dots span,
+  .btn-shimmer::after,
+  .fp-route-glow,
+  .fp-guide-highlight,
+  .fp-edge-guide-active,
+  .fp-pulse-beacon,
+  .timeline-marker-current::before,
+  .timeline-marker-done,
+  .timeline-check-icon path {
+    animation: none !important;
+  }
+
+  .fp-route-polyline {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .page-enter,
+  .stagger-card,
+  .stagger-item,
+  .chat-welcome,
+  .prompt-item,
+  .bubble-enter,
+  .bubble-ai-reveal,
+  .plan-card,
+  .route-step,
+  .itinerary-item,
+  .map-guide-panel {
+    animation: fade-in 0.14s ease both !important;
+    clip-path: none !important;
+    transform: none !important;
+  }
+
+  .map-stage,
+  .tabbar-slider,
+  .segment-slider,
+  .prompt-card,
+  .btn-shimmer {
+    transition: none !important;
+  }
+}
+
+/* v3 平面圖(畫布寬約 1000)：路段備註放大，手機寬度仍可讀 */
+.floor-plan-v3 .fp-note { font-size: 20px; }

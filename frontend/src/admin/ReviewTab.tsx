@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { useApp } from '../AppContext'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
 import type { ChangeRequest, StaticData } from '../types'
@@ -29,7 +29,7 @@ interface Props {
   title: string
 }
 
-function Row({ req, onDone }: { req: ChangeRequest; onDone: () => void }) {
+function Row({ req, index, onDone }: { req: ChangeRequest; index: number; onDone: () => void }) {
   const { api, session, staticData } = useApp()
   const own = session?.kind === 'staff' && session.uid === req.submitter
   const summary = summarize(req, staticData)
@@ -51,7 +51,7 @@ function Row({ req, onDone }: { req: ChangeRequest; onDone: () => void }) {
   }
 
   return (
-    <li data-testid={`request-${req.id}`} className="review-card">
+    <li data-testid={`request-${req.id}`} className="review-card stagger-item" style={{ '--stagger-i': index } as CSSProperties}>
       <div className="review-card-head">
         <div>
           <p className="headline">{req.id}</p>
@@ -149,8 +149,8 @@ export function ReviewTab({ kind, title }: Props) {
         <EmptyState icon="checkCircle" title="目前沒有待處理的申請。" description="所有變更申請都已處理完成。" />
       ) : (
         <ul className="card-list">
-          {pending.map((r) => (
-            <Row key={r.id} req={r} onDone={() => void load()} />
+          {pending.map((r, idx) => (
+            <Row key={r.id} req={r} index={idx} onDone={() => void load()} />
           ))}
         </ul>
       )}

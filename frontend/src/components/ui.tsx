@@ -1,16 +1,89 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
-/** 骨架載入條(ui-design.md 10.5)：取代純文字「載入中」。 */
+/** UIverse 風格軌道脈動載入動畫(MIT，見 THIRD_PARTY.md)，尊重 prefers-reduced-motion。 */
+export function OrbitLoader({ label = '載入中', caption }: { label?: string; caption?: string }) {
+  return (
+    <div className="uv-loader-wrap" role="status" aria-busy="true" aria-label={label}>
+      <div className="uv-orbit" aria-hidden="true">
+        <span className="uv-orbit-ring" />
+        <span className="uv-orbit-ring uv-orbit-ring-inner" />
+        <span className="uv-orbit-core" />
+      </div>
+      <div className="uv-loader-copy">
+        <span className="uv-loader-text">{caption ?? label}</span>
+        <span className="uv-pulse-dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** 骨架載入條(ui-design.md 10.5、11.2)：軌道載入＋骨架 shimmer 條，取代純文字「載入中」。 */
 export function SkeletonCard({ rows = 3, label = '載入中' }: { rows?: number; label?: string }) {
   return (
     <div className="grouped-card skeleton-card" role="status" aria-busy="true" aria-label={label}>
+      <div className="skeleton-loader-head" aria-hidden="true">
+        <div className="uv-orbit uv-orbit-sm">
+          <span className="uv-orbit-ring" />
+          <span className="uv-orbit-core" />
+        </div>
+        <span className="skeleton-loader-label">{label}</span>
+        <span className="uv-pulse-dots">
+          <span />
+          <span />
+          <span />
+        </span>
+      </div>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="skeleton-row">
           <div className="skeleton-line skeleton-line-title" />
           <div className="skeleton-line skeleton-line-sub" />
         </div>
       ))}
+    </div>
+  )
+}
+
+/** UIverse 風格浮動標籤輸入框(MIT，見 THIRD_PARTY.md)：保留標準 <label htmlFor> 以支援螢幕閱讀器與 200% 字級。 */
+export function FloatingField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  autoComplete = 'off',
+  type = 'text',
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  hint?: string
+  autoComplete?: string
+  type?: string
+}) {
+  return (
+    <div className="uv-field">
+      <div className="uv-field-control">
+        <input
+          id={id}
+          type={type}
+          className="uv-input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder=" "
+          autoComplete={autoComplete}
+        />
+        <label htmlFor={id} className="uv-label">
+          {label}
+        </label>
+        <span className="uv-bar" aria-hidden="true" />
+      </div>
+      {hint && <p className="uv-field-hint">{hint}</p>}
     </div>
   )
 }

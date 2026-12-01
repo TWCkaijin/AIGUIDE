@@ -93,7 +93,7 @@ export function SettingsTab() {
         </div>
 
         <div className="admin-actions">
-          <button type="button" className="btn-filled" disabled={busy} onClick={submit}>
+          <button type="button" className="btn-filled btn-shimmer" disabled={busy} onClick={submit}>
             {busy ? '送簽中…' : '送簽'}
           </button>
         </div>

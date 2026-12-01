@@ -27,7 +27,7 @@ export function GuidePage() {
       <h1 className="large-title">就醫導覽資料</h1>
 
       <h2 className="section-header">站點</h2>
-      <div className="grouped-card">
+      <div className="grouped-card stagger-card">
         <ul aria-label="站點" className="grouped-list">
           {d.stations.map((s) => {
             const key = `station-${s.id}`

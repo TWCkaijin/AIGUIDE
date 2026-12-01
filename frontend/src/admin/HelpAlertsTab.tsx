@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
@@ -54,7 +54,7 @@ export function HelpAlertsTab() {
       ) : (
         <ul className="card-list">
           {alerts.map((a, i) => (
-            <li key={i} className="alert-card">
+            <li key={i} className="alert-card stagger-item" style={{ '--stagger-i': i } as CSSProperties}>
               <div className="alert-card-top">
                 <div className="alert-card-who">
                   <span className="pill pill-danger">新</span>

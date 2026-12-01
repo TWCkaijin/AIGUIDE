@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { HelpButton } from './HelpButton'
 import { Icon } from './Icon'
@@ -24,7 +24,8 @@ export function PatientLayout() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const currentTab = TABS.find(([to]) => pathname.startsWith(to))
+  const activeIdx = TABS.findIndex(([to]) => pathname.startsWith(to))
+  const currentTab = activeIdx >= 0 ? TABS[activeIdx] : undefined
 
   return (
     <div className="patient-viewport">
@@ -46,13 +47,27 @@ export function PatientLayout() {
             <Outlet />
           </div>
         </main>
-        <nav className="tabbar" aria-label="病人端導覽">
+        <nav
+          className="tabbar"
+          aria-label="病人端導覽"
+          style={
+            {
+              '--tab-count': TABS.length,
+              '--tab-idx': Math.max(0, activeIdx),
+            } as CSSProperties
+          }
+        >
+          <span
+            className="tabbar-slider"
+            aria-hidden="true"
+            data-visible={activeIdx >= 0 ? 'true' : 'false'}
+          />
           {TABS.map(([to, text, icon]) => (
             <NavLink key={to} to={to}>
               <span className="tabbar-icon-pill" aria-hidden="true">
                 <TabIcon name={icon} />
               </span>
-              <span>{text}</span>
+              <span className="tabbar-label">{text}</span>
             </NavLink>
           ))}
         </nav>

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
-import { InlineMessage } from '../components/ui'
+import { FloatingField, InlineMessage } from '../components/ui'
 
 const CODE_ERROR = '驗證碼錯誤，請再試一次'
 
@@ -31,47 +31,57 @@ export function LoginPage() {
   }
 
   return (
-    <div className="login-viewport">
-      <main className="login page-enter">
+    <div className="login-viewport login-keynote">
+      <div className="aurora-backdrop" aria-hidden="true">
+        <span className="aurora-orb aurora-orb-1" />
+        <span className="aurora-orb aurora-orb-2" />
+        <span className="aurora-orb aurora-orb-3" />
+      </div>
+
+      <main className="login login-glass page-enter">
         <div className="login-hero">
-          <div className="app-icon-tile" aria-hidden="true">
+          <div className="app-icon-tile app-icon-keynote" aria-hidden="true">
             <Icon name="hospital" size={38} />
           </div>
           <h1 className="login-brand-title">醫院通</h1>
+          <p className="login-tagline">就醫動線・智慧導引</p>
           <h2 className="login-heading">登入</h2>
           <p className="login-desc">這是原型：請輸入模擬身分與簡訊驗證碼(測試碼)。</p>
         </div>
 
-        <form onSubmit={submit}>
-          <div className="form-group">
-            <div className="form-row">
-              <label htmlFor="mock-id">模擬身分</label>
-              <input
-                id="mock-id"
-                value={mockId}
-                onChange={(e) => setMockId(e.target.value)}
-                placeholder="例如：MOCK-ABC123"
-                autoComplete="off"
-              />
-            </div>
-            <div className="form-row">
-              <label htmlFor="code">驗證碼</label>
-              <input
-                id="code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="請輸入測試驗證碼"
-                autoComplete="off"
-              />
-            </div>
+        <form onSubmit={submit} className="login-form">
+          <div className="uv-field-stack">
+            <FloatingField
+              id="mock-id"
+              label="模擬身分"
+              value={mockId}
+              onChange={setMockId}
+              hint="例如：MOCK-ABC123"
+            />
+            <FloatingField
+              id="code"
+              label="驗證碼"
+              value={code}
+              onChange={setCode}
+              hint="請輸入測試驗證碼"
+            />
           </div>
 
-          <button type="submit" className="btn-filled btn-full login-submit" disabled={busy}>
-            {busy ? '登入中…' : '登入'}
+          <button type="submit" className="btn-filled btn-shimmer btn-full login-submit" disabled={busy}>
+            <span>{busy ? '登入中…' : '登入'}</span>
+            {!busy && <Icon name="arrowRight" size={18} />}
           </button>
         </form>
 
         {error && <InlineMessage tone="error">{error}</InlineMessage>}
+
+        <div className="login-footer-link">
+          <Link to="/admin" className="portal-switch-link">
+            <Icon name="shield" size={16} />
+            <span>員工後台登入</span>
+            <Icon name="chevronRight" size={15} />
+          </Link>
+        </div>
       </main>
     </div>
   )

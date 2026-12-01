@@ -1,16 +1,24 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useApp } from '../AppContext'
 import { HelpButton } from '../components/HelpButton'
 import { Icon } from '../components/Icon'
 import { PlanView } from '../components/PlanView'
 import { StartSelector } from '../components/StartSelector'
-import { InlineMessage, SkeletonCard } from '../components/ui'
+import { InlineMessage, OrbitLoader } from '../components/ui'
 import type { PlanResult } from '../types'
 
 interface UserBubble {
   id: number
   text: string
 }
+
+// D-049：介面示範用範例問題(不含病人個資、診斷、醫囑代碼)
+const EXAMPLE_PROMPTS = [
+  '我剛到醫院，請帶我去下一站',
+  '我今天要看診，下一步要去哪裡',
+  '我需要走無障礙路線，請帶我去下一站',
+  '我不太熟悉醫院，請一步一步帶我走',
+] as const
 
 export function ChatPage() {
   const { api, plan, setPlan, staticData, setStationId } = useApp()
@@ -36,20 +44,31 @@ export function ChatPage() {
     }
   }
 
-  function submitText(start?: string) {
-    const query = text.trim() || (start ? lastPrompt : '')
+  function submitQuery(rawQuery: string) {
+    const query = rawQuery.trim()
     if (!query) {
       setHint('請先輸入今日事務再送出。')
       return
     }
     setHint('')
+    setLastPrompt(query)
+    setMessages((prev) => [...prev, { id: prev.length + 1, text: query }])
+    setText('')
+    void run((vid) => api.plan(vid, query))
+  }
+
+  function submitText(start?: string) {
     if (!start) {
-      setLastPrompt(query)
-      setMessages((prev) => [...prev, { id: prev.length + 1, text: query }])
-      setText('')
-    } else {
-      setStationId(staticData?.stations.find((s) => s.node_id === start)?.id ?? null)
+      submitQuery(text)
+      return
     }
+    const query = text.trim() || lastPrompt
+    if (!query) {
+      setHint('請先輸入今日事務再送出。')
+      return
+    }
+    setHint('')
+    setStationId(staticData?.stations.find((s) => s.node_id === start)?.id ?? null)
     void run((vid) => api.plan(vid, query, start))
   }
 
@@ -71,20 +90,58 @@ export function ChatPage() {
 
       <div className="chat-stream">
         {!plan && messages.length === 0 && !busy && (
-          <div className="bubble-row bubble-row-ai">
-            <div className="bubble bubble-ai">
-              您好，請在下方輸入今日的就醫事務，系統會為您規劃下一站與建議路線。
+          <section className="chat-welcome" aria-label="歡迎與範例問題">
+            <div className="chat-welcome-hero">
+              <div className="chat-welcome-emblem" aria-hidden="true">
+                <Icon name="sparkle" size={26} />
+              </div>
+              <h2 className="chat-welcome-title">今天想去哪裡？</h2>
+              <p className="chat-welcome-desc">
+                告訴我今日的就醫事務，或直接點選下方範例，立即為您規劃下一站與建議路線。
+              </p>
             </div>
-          </div>
+
+            <div className="prompt-section">
+              <p className="prompt-section-label" aria-hidden="true">
+                常見就醫情境
+              </p>
+              <ul aria-label="範例問題" className="prompt-grid">
+                {EXAMPLE_PROMPTS.map((prompt, idx) => (
+                  <li key={prompt} className="prompt-item" style={{ '--stagger-i': idx } as CSSProperties}>
+                    <button
+                      type="button"
+                      className="prompt-card"
+                      disabled={busy}
+                      onClick={() => submitQuery(prompt)}
+                    >
+                      <span className="prompt-card-icon" aria-hidden="true">
+                        <Icon name="sparkle" size={16} />
+                      </span>
+                      <span className="prompt-card-text">{prompt}</span>
+                      <span className="prompt-card-arrow" aria-hidden="true">
+                        <Icon name="arrowRight" size={15} />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
         )}
 
         {messages.map((m) => (
-          <div key={m.id} className="bubble-row bubble-row-user">
+          <div key={m.id} className="bubble-row bubble-row-user bubble-enter">
             <div className="bubble bubble-user">{m.text}</div>
           </div>
         ))}
 
-        {busy && <SkeletonCard rows={3} label="規劃路線中" />}
+        {busy && (
+          <div className="bubble-row bubble-row-ai bubble-enter">
+            <div className="ai-thinking-card">
+              <OrbitLoader label="規劃路線中" caption="正在為您規劃下一站與建議路線" />
+            </div>
+          </div>
+        )}
 
         {error && <InlineMessage tone="error">{error}</InlineMessage>}
 
@@ -102,7 +159,7 @@ export function ChatPage() {
         )}
 
         {plan && plan.status !== 'needs_start_selection' && (
-          <div className="supplement">
+          <div className="supplement stagger-card">
             <div>
               <label htmlFor="supplement">補充需求</label>
               <input

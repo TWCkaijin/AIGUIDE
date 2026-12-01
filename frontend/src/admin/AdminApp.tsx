@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import { Icon, type IconName } from '../components/Icon'
-import { InlineMessage } from '../components/ui'
+import { FloatingField, InlineMessage } from '../components/ui'
 import { DepartmentTab } from './DepartmentTab'
 import { HelpAlertsTab } from './HelpAlertsTab'
 import { HistoryTab } from './HistoryTab'
@@ -48,43 +49,56 @@ function AdminLogin() {
   }
 
   return (
-    <div className="login-viewport">
-      <main className="login page-enter">
+    <div className="login-viewport login-keynote login-keynote-admin">
+      <div className="aurora-backdrop" aria-hidden="true">
+        <span className="aurora-orb aurora-orb-1" />
+        <span className="aurora-orb aurora-orb-2" />
+        <span className="aurora-orb aurora-orb-3" />
+      </div>
+
+      <main className="login login-glass page-enter">
         <div className="login-hero">
-          <div className="app-icon-tile" aria-hidden="true">
-            <Icon name="hospital" size={38} />
+          <div className="app-icon-tile app-icon-keynote" aria-hidden="true">
+            <Icon name="shield" size={36} />
           </div>
           <h1 className="login-brand-title">後台登入</h1>
+          <p className="login-tagline">醫院通管理系統・院內協作中樞</p>
           <p className="login-desc">醫院通管理後台：請輸入員工帳號代號與驗證碼。</p>
         </div>
-        <form onSubmit={submit} noValidate>
-          <div className="form-group">
-            <div className="form-row">
-              <label htmlFor="account-id">帳號代號</label>
-              <input
-                id="account-id"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                placeholder="例如：STAFF-NS-01"
-                autoComplete="off"
-              />
-            </div>
-            <div className="form-row">
-              <label htmlFor="staff-code">驗證碼</label>
-              <input
-                id="staff-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="請輸入驗證碼"
-                autoComplete="off"
-              />
-            </div>
+
+        <form onSubmit={submit} className="login-form" noValidate>
+          <div className="uv-field-stack">
+            <FloatingField
+              id="account-id"
+              label="帳號代號"
+              value={accountId}
+              onChange={setAccountId}
+              hint="例如：STAFF-NS-01"
+            />
+            <FloatingField
+              id="staff-code"
+              label="驗證碼"
+              value={code}
+              onChange={setCode}
+              hint="請輸入驗證碼"
+            />
           </div>
+
           {error && <InlineMessage tone="error">{error}</InlineMessage>}
-          <button type="submit" className="btn-filled btn-full login-submit" disabled={busy}>
-            {busy ? '登入中…' : '登入'}
+
+          <button type="submit" className="btn-filled btn-shimmer btn-full login-submit" disabled={busy}>
+            <span>{busy ? '登入中…' : '登入'}</span>
+            {!busy && <Icon name="arrowRight" size={18} />}
           </button>
         </form>
+
+        <div className="login-footer-link">
+          <Link to="/login" className="portal-switch-link">
+            <Icon name="person" size={16} />
+            <span>回病人端</span>
+            <Icon name="chevronRight" size={15} />
+          </Link>
+        </div>
       </main>
     </div>
   )

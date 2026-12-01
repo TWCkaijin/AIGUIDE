@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import { withMinutes } from '../format'
@@ -76,12 +76,13 @@ export function ItineraryPage() {
       ) : (
         <div className="grouped-card">
           <ol aria-label="今日行程步驟" className="itinerary-timeline">
-            {items.map((s) => {
+            {items.map((s, idx) => {
               const isCurrent = !s.done && s.step_id === currentStepId
               return (
                 <li
                   key={s.step_id}
-                  className={`itinerary-item ${s.done ? 'itinerary-item-done' : ''}`}
+                  className={`itinerary-item ${s.done ? 'itinerary-item-done' : ''}${isCurrent ? ' itinerary-item-current' : ''}`}
+                  style={{ '--stagger-i': idx } as CSSProperties}
                 >
                   <span
                     className={`timeline-marker ${
@@ -93,7 +94,7 @@ export function ItineraryPage() {
                     }`}
                     aria-hidden="true"
                   >
-                    {s.done && <Icon name="check" size={14} />}
+                    {s.done && <Icon name="check" size={14} className="timeline-check-icon" />}
                   </span>
                   <div className="itinerary-body">
                     <div className="itinerary-head">

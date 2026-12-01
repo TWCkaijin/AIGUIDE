@@ -63,7 +63,7 @@ export function ProxyInputTab() {
         <div className="admin-actions">
           <button
             type="button"
-            className="btn-filled"
+            className="btn-filled btn-shimmer"
             disabled={busy}
             onClick={() => {
               if (!mockId.trim() || !text.trim()) {

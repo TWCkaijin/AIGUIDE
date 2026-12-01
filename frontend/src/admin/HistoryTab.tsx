@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useApp } from '../AppContext'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
 import type { RequestsResponse } from '../types'
@@ -52,8 +52,8 @@ export function HistoryTab() {
             <EmptyState icon="history" title="目前沒有變更紀錄" description="送審與簽核後的申請歷程會顯示於此。" />
           ) : (
             <ul className="card-list">
-              {data.requests.map((r) => (
-                <li key={r.id} className="review-card">
+              {data.requests.map((r, idx) => (
+                <li key={r.id} className="review-card stagger-item" style={{ '--stagger-i': idx } as CSSProperties}>
                   <div className="review-card-head">
                     <span className="headline">
                       {r.id}（{r.kind === 'data' ? '部門資訊' : '模型設定'}）

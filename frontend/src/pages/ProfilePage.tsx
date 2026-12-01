@@ -45,7 +45,7 @@ export function ProfilePage() {
         <SkeletonCard rows={3} label="使用者資訊載入中" />
       ) : me ? (
         <>
-          <div className="grouped-card profile-card">
+          <div className="grouped-card profile-card stagger-card">
             <div className="profile-avatar" aria-hidden="true">
               {initial}
             </div>
