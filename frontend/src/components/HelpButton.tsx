@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import type { Landmark } from '../types'
 import { Icon } from './Icon'
@@ -10,12 +10,28 @@ interface Props {
   trailing?: ReactNode
 }
 
+const HELP_RESEND_MS = 8000
+
 /** 我需要求助(FR-23)：固定在病人端頂部求助列，一次點擊直接通報(ui-design.md Q2、10.3)。 */
 export function HelpButton({ leading, trailing }: Props) {
   const { api, stationId, staticData } = useApp()
   const [state, setState] = useState<'idle' | 'sent' | 'error'>('idle')
   const [sending, setSending] = useState(false)
   const [landmark, setLandmark] = useState<Landmark | null>(null)
+
+  // D-061：按下後每 8 秒續報一次，後台通報才不會在 10 秒後消失；關閉、卸載或登出時停止
+  const locationRef = useRef(stationId)
+  useEffect(() => {
+    locationRef.current = stationId
+  }, [stationId])
+  useEffect(() => {
+    if (state !== 'sent') return
+    const timer = setInterval(() => {
+      const id = locationRef.current
+      api.help(id ? { kind: 'station', station_id: id } : undefined).catch(() => undefined)
+    }, HELP_RESEND_MS)
+    return () => clearInterval(timer)
+  }, [state, api])
 
   async function press() {
     setSending(true)

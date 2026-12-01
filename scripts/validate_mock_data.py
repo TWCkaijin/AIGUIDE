@@ -88,7 +88,10 @@ def main(d: Path) -> list[str]:
         for r in s["requires"]:
             if r not in steps:
                 errs.append(f"步驟 {s['id']} 依賴不存在的步驟 {r}")
-        if s["when"] != "always":
+        if s["when"].startswith("purpose:"):  # D-062
+            if s["when"] not in ("purpose:regular", "purpose:military"):
+                errs.append(f"步驟 {s['id']} 的就醫目的不認得：{s['when']}")
+        elif s["when"] != "always":
             oid = s["when"].removeprefix("order:")
             if oid not in exam_ids:
                 errs.append(f"步驟 {s['id']} 的條件引用不存在的檢查項目 {oid}")

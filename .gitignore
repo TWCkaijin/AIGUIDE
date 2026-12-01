@@ -48,3 +48,6 @@ functions/.secret.local
 mock_data_draft/
 
 dist-admin/
+
+# 帳號與登入資料清單(D-063)
+ACCOUNTS.md

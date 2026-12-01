@@ -74,3 +74,44 @@ def test_board_visible_by_unit(static, patients):
     dept = Account("D1", "department", department="檢驗科")
     assert board.visible_to(nurse) == [both] and board.visible_to(desk) == [both]
     assert board.visible_to(dept) == []
+
+
+# ---- D-061：10 秒內沒有續報就消失(TC-HELP-10～11) ----
+class _Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def _alert(static, patients, name="林曉安"):
+    return build_help_alert(static, patients[name], location=None)
+
+
+def test_tc_help_10_expires_after_ttl(static, patients):
+    from rules.rbac import Account
+    clock = _Clock()
+    board = HelpBoard(ttl=10, clock=clock)
+    ns = Account("E30572", "nursing_station", None, frozenset())
+    board.submit(_alert(static, patients), user_id="U1")
+    clock.t = 9.9
+    assert len(board.visible_to(ns)) == 1
+    clock.t = 10.1
+    assert board.visible_to(ns) == []
+
+
+def test_tc_help_11_refresh_same_user_single_alert(static, patients):
+    from rules.rbac import Account
+    clock = _Clock()
+    board = HelpBoard(ttl=10, clock=clock)
+    ns = Account("E30572", "nursing_station", None, frozenset())
+    board.submit(_alert(static, patients), user_id="U1")
+    board.submit(_alert(static, patients, "陳志遠"), user_id="U2")
+    clock.t = 8
+    board.submit(_alert(static, patients), user_id="U1")
+    clock.t = 17
+    assert [a.name for a in board.visible_to(ns)] == ["林曉安"]  # U1 續報過，U2 已過期
+    assert board.remaining("U1") == 1.0
+    clock.t = 19
+    assert board.visible_to(ns) == []

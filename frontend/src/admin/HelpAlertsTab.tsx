@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { EmptyState, InlineMessage, SkeletonCard } from '../components/ui'
 import type { HelpAlert } from '../types'
 
-const POLL_MS = 5000
+const POLL_MS = 3000 // D-061：通報 10 秒沒續報就消失，輪詢間隔 3 秒
 
 export function HelpAlertsTab() {
   const { api } = useApp()
@@ -12,6 +12,8 @@ export function HelpAlertsTab() {
   const [loaded, setLoaded] = useState(false)
   const [updatedAt, setUpdatedAt] = useState('')
   const [error, setError] = useState('')
+  const [fetchedAt, setFetchedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     let alive = true
@@ -21,6 +23,8 @@ export function HelpAlertsTab() {
         .then((r) => {
           if (!alive) return
           setAlerts(r.alerts)
+          setFetchedAt(Date.now())
+          setNow(Date.now())
           setError('')
           setLoaded(true)
           setUpdatedAt(new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }))
@@ -32,9 +36,11 @@ export function HelpAlertsTab() {
         })
     load()
     const timer = setInterval(load, POLL_MS) // 原型以輪詢取代即時推送
+    const tick = setInterval(() => setNow(Date.now()), 1000) // 每秒更新倒數顯示
     return () => {
       alive = false
       clearInterval(timer)
+      clearInterval(tick)
     }
   }, [api])
 
@@ -66,7 +72,11 @@ export function HelpAlertsTab() {
                     </em>
                   )}
                 </div>
-                {updatedAt && <span className="caption">{updatedAt}</span>}
+                {a.remaining_seconds !== undefined && (
+                  <span className="caption pill pill-neutral">
+                    剩餘 {Math.max(0, Math.ceil(a.remaining_seconds - (now - fetchedAt) / 1000))} 秒
+                  </span>
+                )}
               </div>
               <span className="alert-card-location">
                 <Icon name="mapPin" size={15} />

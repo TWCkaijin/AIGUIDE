@@ -414,3 +414,10 @@
 - 本機資料檔去標註；病人 4→12；員工帳號改員工編號(E10231 等)並加職稱，測試與前端範例同步；檢查項目加院內代碼與類別；叫號加每人分鐘數。識別碼依使用者選擇維持 MOCK-亂碼。
 - 結果：Python 390 通過(僅本機測試碼的 test_tc_auth_07 失敗)、前端 87 通過；已把新集合上傳到 aihealthcare-51126(98 份文件)，並確認由線上集合組回的檔案與本機完全相同。
 - **尚未做**：舊集合 `mock_data` 仍在，線上舊版後端還在讀它；推送並部署新版後再刪除。檢查項目仍 2 項、部門 5 個(流程規則綁定)；示意座標仍是草擬。
+
+## 2026-12-02 第三輪回饋(D-061～D-063)
+- 求助通報：病人端每 8 秒續報；`HelpBoard` 同一病人只有一則、10 秒沒續報就消失(可注入時鐘)；API 回 `remaining_seconds`；後台 3 秒輪詢並每秒倒數。
+- 兵役體檢：`rules/purpose.py` 由文字判斷就醫目的(規則程式)；`when` 新增 `purpose:regular|military`；新增節點 N1_MILITARY_EXAM、路段 E22、站點 ST_MILITARY_EXAM、步驟 STEP_MILITARY_EXAM(一站完成)、病人陳柏翰(MOCK-9XQ4TD)；SOURCES.md／REVIEW.md 補參考與待核對。公開資料沒有院內項目順序，只做到「直接去體檢區」。
+- 帳號清單：根目錄 `ACCOUNTS.md`，已加入 .gitignore。
+- 結果：Python 398 通過(僅本機測試碼的 test_tc_auth_07 失敗)、前端 90 通過、build 通過、lint 2 個既有 warning。本機模擬器用真實 AI 實測：兵役體檢病人第一次規劃即「一樓正門→兵役體檢區」，今日行程只有 1 項。
+- **尚未做**：線上 Firestore 還是舊資料。因為新資料的 `when: purpose:…` 舊版後端不認得，**必須先部署新版後端，再執行 seed_mock_data.py**，順序不能反。agent 檢查者模式(both/agent)的提示詞未更新兵役規則。

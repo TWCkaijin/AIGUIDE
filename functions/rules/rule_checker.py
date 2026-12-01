@@ -10,7 +10,8 @@ from rules.static_data import StaticData
 
 
 def make_rule_checker(static: StaticData, *, patient_orders: Iterable[str], completed: Collection[str],
-                      current_node: str, accessibility_need: bool) -> Callable[[dict], CheckVerdict]:
+                      current_node: str, accessibility_need: bool,
+                      purpose: str = "regular") -> Callable[[dict], CheckVerdict]:
     orders = list(patient_orders)
 
     def check(output: dict) -> CheckVerdict:
@@ -20,6 +21,6 @@ def make_rule_checker(static: StaticData, *, patient_orders: Iterable[str], comp
                             accessibility_need=accessibility_need)
         if not route.ok:
             return CheckVerdict(False, route.errors[0])
-        return check_dependencies(static, station, orders=orders, completed=completed)
+        return check_dependencies(static, station, orders=orders, completed=completed, purpose=purpose)
 
     return check

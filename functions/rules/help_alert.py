@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -88,12 +89,40 @@ def help_prompt(plan_output: Mapping) -> dict:
 
 
 class HelpBoard:
-    def __init__(self):
-        self.alerts: list[HelpAlert] = []
+    """D-061：同一位病人只有一則通報；10 秒內沒有續報就消失。"""
 
-    def submit(self, alert: HelpAlert) -> None:
-        self.alerts.append(alert)
+    def __init__(self, *, ttl: float = 10, clock=time.monotonic):
+        self._ttl, self._clock = ttl, clock
+        self._items: dict = {}  # 鍵：病人識別(沒給就用流水號) → [通報, 最後續報時間]
+        self._seq = 0
+
+    @property
+    def alerts(self) -> list[HelpAlert]:
+        self._purge()
+        return [a for a, _ in self._items.values()]
+
+    def _purge(self) -> None:
+        now = self._clock()
+        self._items = {k: v for k, v in self._items.items() if now - v[1] <= self._ttl}
+
+    def submit(self, alert: HelpAlert, user_id=None) -> None:
+        if user_id is None:
+            self._seq += 1
+            user_id = f"_anon{self._seq}"
+        self._items[user_id] = [alert, self._clock()]
+
+    def remaining(self, user_id) -> float:
+        item = self._items.get(user_id)
+        return 0.0 if item is None else max(0.0, self._ttl - (self._clock() - item[1]))
 
     def visible_to(self, account: Account) -> list[HelpAlert]:
+        return [a for a, _ in self.visible_items(account)]
+
+    def visible_items(self, account: Account) -> list[tuple[HelpAlert, float]]:
+        """回傳 (通報, 剩餘秒數)。"""
+        self._purge()
         unit = {"nursing_station": UNIT_NURSING_STATION, "service_desk": UNIT_SERVICE_DESK}.get(account.role)
-        return [a for a in self.alerts if unit in a.recipients] if unit else []
+        if not unit:
+            return []
+        now = self._clock()
+        return [(a, max(0.0, self._ttl - (now - t))) for a, t in self._items.values() if unit in a.recipients]

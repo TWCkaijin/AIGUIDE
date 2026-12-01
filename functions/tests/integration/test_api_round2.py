@@ -100,3 +100,41 @@ def test_tc_done_01_log_mirrored_without_nested_arrays(env, mock_ids):
     env.client.post(f"/api/visits/{vid}/complete", headers=h, json={})
     doc = env.store.get("visits", vid)
     assert doc["log"] and all(isinstance(x, dict) and set(x) == {"step", "at"} for x in doc["log"])
+
+
+# ---- D-061 求助續報 ----
+def test_tc_help_11_api_refresh_keeps_one_alert(env, mock_ids):
+    clock = {"t": 0.0}
+    app = env.client.application
+    board = app.config["STATE_GETTER"]().help_board
+    board._clock = lambda: clock["t"]
+    h = env.patient("林曉安", mock_ids)
+    a1 = env.client.post("/api/help", headers=h, json={}).get_json()["alert_id"]
+    clock["t"] = 8
+    a2 = env.client.post("/api/help", headers=h, json={}).get_json()["alert_id"]
+    assert a1 == a2
+    staff = env.staff("E30572")
+    rows = env.client.get("/api/staff/help-alerts", headers=staff).get_json()["alerts"]
+    assert len(rows) == 1 and 9.0 <= rows[0]["remaining_seconds"] <= 10.0
+    clock["t"] = 19
+    assert env.client.get("/api/staff/help-alerts", headers=staff).get_json()["alerts"] == []
+
+
+# ---- D-062 兵役體檢 ----
+def test_tc_pur_04_military_flow(env, mock_ids):
+    import json
+    from tests.integration.conftest import MOCK_DIR
+    steps = json.loads((MOCK_DIR / "flow_dependencies.json").read_text(encoding="utf-8"))["steps"]
+    if not any(s["id"] == "STEP_MILITARY_EXAM" for s in steps):
+        import pytest
+        pytest.skip("資料沒有兵役體檢步驟")
+    h = env.patient("陳柏翰", mock_ids)
+    vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
+    r = env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "我今天想要做兵役體檢"}).get_json()
+    assert r["status"] == "published", r
+    assert r["next_station"]["id"] == "ST_MILITARY_EXAM"
+    assert r["route_node_ids"][0] == "N1_ENTRANCE" and r["route_node_ids"][-1] == "N1_MILITARY_EXAM"
+    items = env.client.get("/api/me", headers=h).get_json()["itinerary"]
+    assert [i["step_id"] for i in items] == ["STEP_MILITARY_EXAM"]
+    done = env.client.post(f"/api/visits/{vid}/complete", headers=h, json={}).get_json()
+    assert done["status"] == "all_done"

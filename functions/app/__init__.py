@@ -16,6 +16,7 @@ from ai.agent_checker import make_agent_checker
 from ai.claude_client import AiPlanResponse, AiUnavailable, ClaudePlannerClient, default_sdk
 from rules import auth_mock
 from rules.candidates import next_candidates
+from rules.purpose import detect_purpose
 from rules.help_alert import HelpBoard, build_help_alert, help_prompt
 from rules.notify import NotificationCenter
 from rules.output_guard import GuardContext
@@ -82,6 +83,7 @@ class _State:
         self.store = store
         self.notifier = NotificationCenter()
         self.help_board = HelpBoard()
+        self.help_alert_ids: dict[str, str] = {}
         self.visits: dict[str, Visit] = {}
         self.visit_texts: dict[str, str | None] = {}
         self._seq = 0
@@ -237,7 +239,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         done = visit.completed
         steps = [{"step_id": st.id, "name": st.name, "station_name": static.station_names[st.station],
                   "done": st.id in done}
-                 for st in static.require_steps() if applies(st.when, visit.orders)] if visit.confirmed else []
+                 for st in static.require_steps() if applies(st.when, visit.orders, visit.purpose)] if visit.confirmed else []
         return jsonify(name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
                        today_text=visit.today_text, itinerary=steps)
 
@@ -297,7 +299,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             return jsonify(status="needs_start_selection", message="請先選擇你目前所在的站點")
         if start_node not in static.node_names:
             return fail("不認得的起點", 400)
-        cands = next_candidates(static, orders=visit.orders, completed=visit.completed)
+        cands = next_candidates(static, orders=visit.orders, completed=visit.completed, purpose=visit.purpose)
         if not cands.stations:
             return jsonify(status="no_candidates")
         plan_input = PlanInput(
@@ -310,7 +312,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                            forbidden_strings=(visit.patient_id,))
         fallback = make_desk_fallback(static, start_node, accessibility_need=need)
         rule_checker = make_rule_checker(static, patient_orders=visit.orders, completed=visit.completed,
-                                         current_node=start_node, accessibility_need=need)
+                                         current_node=start_node, accessibility_need=need, purpose=visit.purpose)
         result = run_plan(plan_input, client=planner_for(settings), guard_ctx=ctx, settings=settings.to_pipeline_settings(),
                           rule_checker=rule_checker, desk_fallback=fallback,
                           agent_checker=agent_checker_for(settings, visit, static_flow=settings.flow))
@@ -393,6 +395,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     def do_plan(vid, visit, text):
         s = state()
         stripped = visit.set_today_text(text if isinstance(text, str) else "")
+        if visit.purpose != "military":  # D-062：判定為兵役體檢後，同一次就醫維持
+            visit.purpose = detect_purpose(stripped)
         s.mirror_visit(vid)
         return run_planning(vid, visit, stripped, (request.get_json(silent=True) or {}).get("start_node"))
 
@@ -423,7 +427,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             raise ValueError("還沒有可以完成的下一站")
         static = s.versions.static()
         step = next((st for st in static.require_steps()
-                     if st.station == visit.last_station and st.id not in visit.completed), None)
+                     if st.station == visit.last_station and st.id not in visit.completed
+                     and applies(st.when, visit.orders, visit.purpose)), None)
         if step is None:
             raise ValueError("這一站已經完成")
         visit.complete_step(step.id, time.time())
@@ -477,8 +482,9 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             alert = build_help_alert(s.versions.static(), s.patients[g.claims["uid"]], location=location)
         except KeyError:
             return fail("不認得的位置", 400)
-        s.help_board.submit(alert)
-        aid = s.next_id("HELP")
+        uid = g.claims["uid"]
+        s.help_board.submit(alert, user_id=uid)  # D-061：同一位病人續報只刷新倒數
+        aid = s.help_alert_ids.setdefault(uid, s.next_id("HELP"))
         s.store.set("help_alerts", aid, {"id": aid, "user_id": g.claims["uid"], **alert.to_dict()})
         lm = alert.landmark
         landmark = None if lm is None else {"id": lm.id, "name": lm.name,
@@ -490,7 +496,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     def help_alerts():
         acc = account()
         authorize(acc, "help_alerts")
-        return jsonify(alerts=[a.to_dict() for a in state().help_board.visible_to(acc)])
+        return jsonify(alerts=[{**a.to_dict(), "remaining_seconds": round(rem, 1)}
+                               for a, rem in state().help_board.visible_items(acc)])
 
     # ---- 變更流程與醫囑推送 ----
     @app.post("/api/staff/data-changes")

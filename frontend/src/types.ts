@@ -73,6 +73,8 @@ export interface HelpAlert {
   name: string
   location_text: string
   accessibility_need?: boolean
+  /** D-061：距離自動消失還剩幾秒(伺服器回報時的值) */
+  remaining_seconds?: number
 }
 
 export interface DemoExample {

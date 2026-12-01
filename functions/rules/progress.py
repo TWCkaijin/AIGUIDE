@@ -35,6 +35,7 @@ class Visit:
         self.log: list[tuple[str, float]] = []
         self.today_text: str | None = None
         self.confirmed = False  # D-049：AI 規劃成功發布後才為 True，今日行程才顯示
+        self.purpose = "regular"  # D-062：regular／military，由規則程式從今日事務判斷
         self.last_station: str | None = None  # D-057/D-058：最近一次發布的下一站
         self.queue_numbers: dict[str, str] = {}  # D-057：本次就醫隨機產生的目前叫號
 
