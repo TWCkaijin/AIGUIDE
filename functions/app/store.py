@@ -25,10 +25,14 @@ class MemoryStore:
 
 class FirestoreStore:
     def __init__(self, client=None):
-        if client is None:
+        self._client = client  # 沒給就延後到第一次使用才建立：部署時分析程式碼不一定有憑證
+
+    @property
+    def _db(self):
+        if self._client is None:
             from firebase_admin import firestore
-            client = firestore.client()
-        self._db = client
+            self._client = firestore.client()
+        return self._client
 
     def set(self, collection: str, doc_id: str, data: dict) -> None:
         self._db.collection(collection).document(doc_id).set(data)
