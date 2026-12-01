@@ -268,3 +268,11 @@ def test_digest_depends_on_content():
     assert a.digest() == b.digest()
     b.patient["age"] = 35
     assert a.digest() != b.digest()
+
+
+def test_tc_clr_02_question_skips_both_checkers():
+    question = dict(GOOD, next_station_id="", route_node_ids=[], explanation="您今天想辦什麼事？")
+    r, client, rules, agent = run([AiPlanResponse(question, "end_turn")], mode="both", retry_limit=0)
+    assert r.status == "need_clarification" and r.output == question
+    assert r.attempts == [{"attempt": 0, "clarify": True, "outcome": "need_clarification"}]
+    assert len(client.calls) == 1 and rules.calls == agent.calls == 0

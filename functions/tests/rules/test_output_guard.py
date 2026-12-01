@@ -174,3 +174,24 @@ def test_tc_scope_03_out_of_scope_skips_guidance_checks():
 def test_out_of_scope_still_checks_format():
     r = run(out_of_scope=True, explanation=None)
     assert not r.ok and "format.type" in codes(r)
+
+
+# ---- D-070：AI 反問(TC-CLR-01) ----
+def _clarify(**kw):
+    base = {"next_station_id": "", "route_node_ids": [], "explanation": "請問您今天要看哪一科？",
+            "walk_minutes_estimate": None, "total_minutes_estimate": None, "out_of_scope": False,
+            "suggest_help": False}
+    base.update(kw)
+    return base
+
+
+def test_tc_clr_01_clarify_is_not_an_error():
+    from rules.output_guard import GuardContext, check_plan_output
+    ctx = GuardContext(candidates=frozenset({"ST_CLINIC"}), current_node="N1_REGISTRATION",
+                       station_nodes={"ST_CLINIC": "N2_CLINIC"}, node_names={"N1_REGISTRATION": "掛號", "N2_CLINIC": "門診"})
+    r = check_plan_output(_clarify(), stop_reason="end_turn", ctx=ctx)
+    assert r.ok and r.clarify and not r.out_of_scope
+    assert not check_plan_output(_clarify(explanation=""), stop_reason="end_turn", ctx=ctx).ok
+    r2 = check_plan_output(_clarify(out_of_scope=True), stop_reason="end_turn", ctx=ctx)
+    assert r2.ok and r2.out_of_scope and not r2.clarify
+    assert not check_plan_output(_clarify(next_station_id="ST_NOT"), stop_reason="end_turn", ctx=ctx).clarify

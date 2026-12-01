@@ -55,14 +55,21 @@ _TOTAL_MINUTES = _nullable_number("整趟就醫預計多久完成；單位是分
 PLAN_OUTPUT_SCHEMA: dict = {
     "type": "object",
     "properties": {
-        "next_station_id": {"type": "string"},
+        "next_station_id": {
+            "type": "string",
+            "description": (
+                "只能選輸入 candidates 內的站點 id。有醫囑的檢查若尚未列入 candidates，也要先完成候選步驟。"
+                "若無法確認使用者今天要看哪一科或要做什麼，請填空字串，route_node_ids 填空陣列，"
+                "在 explanation 用一句話詢問要看哪一科、做哪項檢查或辦什麼事，不得提及診斷、病名或建議。"
+            ),
+        },
         "route_node_ids": {"type": "array", "items": {"type": "string"}},
         "explanation": {
             "type": "string",
             "description": (  # D-047：讓 AI 事先知道 R-GUARD 的 TC-PROP-N3，避免被擋下
-                "給使用者看的簡短說明。只能提到被選中的下一站與 route_node_ids 路線經過的地點名稱，"
-                "不得提到其他站點或地點的名稱(例如之後才會去的站)。"
-                "也不要寫任何時間或分鐘數；時間只放在 walk_minutes_estimate 與 total_minutes_estimate 欄位。"
+                "導引時給使用者簡短說明，只能提到被選中的下一站與 route_node_ids 路線經過的地點名稱，"
+                "不得提到其他站點或地點的名稱。反問時只寫一句確認就醫目的的問句，避免提及站名。"
+                "兩種情況都不要寫時間或分鐘數，時間只放在 walk_minutes_estimate 與 total_minutes_estimate 欄位。"
             ),
         },
         "walk_minutes_estimate": _WALK_MINUTES,

@@ -6,6 +6,36 @@ import { InlineMessage, SkeletonCard } from '../components/ui'
 import { setPref, usePrefs, type Accent, type Size, type Theme } from '../prefs'
 import type { Me } from '../types'
 
+function UserIdRow({ userId }: { userId: string }) {
+  const [label, setLabel] = useState('複製')
+
+  useEffect(() => {
+    if (label !== '已複製') return
+    const timer = window.setTimeout(() => setLabel('複製'), 2000)
+    return () => window.clearTimeout(timer)
+  }, [label])
+
+  async function copyId() {
+    setLabel('複製中…')
+    try {
+      await navigator.clipboard.writeText(userId)
+      setLabel('已複製')
+    } catch {
+      setLabel('無法複製')
+    }
+  }
+
+  return (
+    <div className="profile-id">
+      <span>使用者 ID：<code>{userId}</code></span>
+      <button type="button" className="btn-plain" aria-live="polite"
+        disabled={label === '複製中…'} onClick={copyId}>
+        {label}
+      </button>
+    </div>
+  )
+}
+
 function PrefGroup<T extends string>({
   label,
   value,
@@ -118,6 +148,7 @@ export function ProfilePage() {
                   <p data-testid="name" className="profile-name">
                     {me.name}
                   </p>
+                  <UserIdRow userId={me.user_id} />
                   <p className="profile-station">
                     <Icon name="mapPin" size={14} />
                     <span>目前站點：{currentStation ?? '尚未選擇'}</span>

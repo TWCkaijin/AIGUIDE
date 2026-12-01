@@ -91,29 +91,32 @@ def help_prompt(plan_output: Mapping) -> dict:
 class HelpBoard:
     """D-061：同一位病人只有一則通報；10 秒內沒有續報就消失。"""
 
-    def __init__(self, *, ttl: float = 10, clock=time.monotonic):
-        self._ttl, self._clock = ttl, clock
+    def __init__(self, *, ttl: float = 10, clock=time.time):
+        self.ttl_seconds, self._clock = ttl, clock
         self._items: dict = {}  # 鍵：病人識別(沒給就用流水號) → [通報, 最後續報時間]
         self._seq = 0
 
     @property
     def alerts(self) -> list[HelpAlert]:
-        self._purge()
+        self._purge(self.now())
         return [a for a, _ in self._items.values()]
 
-    def _purge(self) -> None:
-        now = self._clock()
-        self._items = {k: v for k, v in self._items.items() if now - v[1] <= self._ttl}
+    def now(self) -> float:
+        """與通報到期時間使用同一時鐘的 epoch 秒數。"""
+        return float(self._clock())
+
+    def _purge(self, now: float) -> None:
+        self._items = {k: v for k, v in self._items.items() if now - v[1] <= self.ttl_seconds}
 
     def submit(self, alert: HelpAlert, user_id=None) -> None:
         if user_id is None:
             self._seq += 1
             user_id = f"_anon{self._seq}"
-        self._items[user_id] = [alert, self._clock()]
+        self._items[user_id] = [alert, self.now()]
 
     def remaining(self, user_id) -> float:
         item = self._items.get(user_id)
-        return 0.0 if item is None else max(0.0, self._ttl - (self._clock() - item[1]))
+        return 0.0 if item is None else max(0.0, self.ttl_seconds - (self.now() - item[1]))
 
     def remove(self, user_id) -> None:
         self._items.pop(user_id, None)
@@ -125,11 +128,12 @@ class HelpBoard:
         """回傳 (通報, 剩餘秒數)。"""
         return [(alert, remaining) for _, alert, remaining in self.visible_entries(account)]
 
-    def visible_entries(self, account: Account) -> list[tuple[str, HelpAlert, float]]:
-        self._purge()
+    def visible_entries(self, account: Account, *, now: float | None = None) -> list[tuple[str, HelpAlert, float]]:
+        if now is None:
+            now = self.now()
+        self._purge(now)
         unit = {"nursing_station": UNIT_NURSING_STATION, "service_desk": UNIT_SERVICE_DESK}.get(account.role)
         if not unit:
             return []
-        now = self._clock()
-        return [(uid, a, max(0.0, self._ttl - (now - t)))
+        return [(uid, a, max(0.0, self.ttl_seconds - (now - t)))
                 for uid, (a, t) in self._items.items() if unit in a.recipients]

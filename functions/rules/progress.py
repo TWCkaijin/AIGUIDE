@@ -38,6 +38,7 @@ class Visit:
         self.log: list[tuple[str, float]] = []
         self.today_text: str | None = None
         self.confirmed = False  # D-049：AI 規劃成功發布後才為 True，今日行程才顯示
+        self.clarifying = False  # D-070：等待補充就醫目的，保留上一句供下次規劃
         self.purpose = "regular"  # D-062：regular／military，由規則程式從今日事務判斷
         self.last_station: str | None = None  # D-057/D-058：最近一次發布的下一站
         self.route_node_ids: tuple[str, ...] = ()  # D-067：到目前下一站的最近一次發布路線
@@ -50,7 +51,8 @@ class Visit:
         return {
             "patient_id": self.patient_id, "user_id": self.user_id, "orders": list(self._orders),
             "log": [{"step": a, "at": b} for a, b in self.log], "today_text": self.today_text,
-            "confirmed": self.confirmed, "purpose": self.purpose, "last_station": self.last_station,
+            "confirmed": self.confirmed, "clarifying": self.clarifying, "purpose": self.purpose,
+            "last_station": self.last_station,
             "route_node_ids": list(self.route_node_ids), "route_data_version": self.route_data_version,
             "queue_numbers": dict(self.queue_numbers), "last_plan": self.last_plan,
             "timings": [{"from": t["segment"][0], "to": t["segment"][1], "start": t["start"], "end": t["end"]}
@@ -62,6 +64,7 @@ class Visit:
         self.log = [(x["step"], x["at"]) for x in d.get("log", [])]
         self.today_text = d.get("today_text")
         self.confirmed = bool(d.get("confirmed", False))
+        self.clarifying = bool(d.get("clarifying", False))
         self.purpose = d.get("purpose", "regular")
         self.last_station = d.get("last_station")
         self.route_node_ids = tuple(d.get("route_node_ids", ()))

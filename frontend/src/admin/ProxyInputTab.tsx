@@ -87,6 +87,12 @@ export function ProxyInputTab() {
         </div>
       )}
       {result?.patient_name && <InlineMessage tone="success">病人：{result.patient_name}</InlineMessage>}
+      {result?.status === 'need_clarification' && (
+        <div role="status" className="bubble bubble-ai">
+          <span className="badge">AI 說明</span>
+          <p>{result.message}</p>
+        </div>
+      )}
       {result?.status === 'needs_start_selection' && (
         <StartSelector label="病人目前所在站點" message={result.message} onConfirm={(n) => void run(n)} />
       )}

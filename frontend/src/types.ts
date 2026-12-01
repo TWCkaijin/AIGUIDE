@@ -35,7 +35,7 @@ export interface PlanResult {
   queue?: QueueDisplay
   show_help_button?: boolean
   fallback?: Fallback
-  /** D-069：need_intent 時的建議意圖，點選等同輸入該句 */
+  /** need_intent 與 need_clarification 的建議意圖，點選等同輸入該句 */
   suggestions?: string[]
 }
 
@@ -60,6 +60,7 @@ export interface StaticData {
 }
 
 export interface Me {
+  user_id: string
   name: string
   accessibility_need: boolean
   today_text: string | null
@@ -101,6 +102,7 @@ export interface HelpAlert {
   accessibility_need?: boolean
   /** D-061：距離自動消失還剩幾秒(伺服器回報時的值) */
   remaining_seconds?: number
+  expires_at?: number
 }
 
 export interface ResolvedAlert extends HelpAlert {
@@ -164,7 +166,9 @@ export interface Api {
   currentPlan(visitId: string): Promise<PlanResult>
   proxyPlan(visitId: string, text: string, startNode?: string): Promise<PlanResult>
   help(location?: unknown): Promise<{ alert_id: string; landmark?: Landmark | null }>
-  helpAlerts(includeResolved?: boolean): Promise<{ alerts: HelpAlert[]; resolved?: ResolvedAlert[] }>
+  helpAlerts(includeResolved?: boolean): Promise<{
+    alerts: HelpAlert[]; resolved?: ResolvedAlert[]; server_time: number; ttl_seconds: number
+  }>
   resolveHelp(id: string): Promise<{ ok: boolean }>
   audit(): Promise<{ entries: AuditEntry[] }>
   metrics(): Promise<MetricsResponse>

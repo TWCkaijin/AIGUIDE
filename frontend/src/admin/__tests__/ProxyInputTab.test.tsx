@@ -15,6 +15,26 @@ async function open() {
 }
 
 describe('代填今日事務', () => {
+  it('TC-CLR-03 服務台看到 AI 的問句並可在同一就醫補答', async () => {
+    const question = '請問您今天要做哪項檢查？'
+    const proxyPlan = vi.fn()
+      .mockResolvedValueOnce({ status: 'need_clarification', message: question, patient_name: '測試病人' })
+      .mockResolvedValueOnce({ ...PUBLISHED, patient_name: '測試病人' })
+    renderWithApp(<AdminApp />, { session: DESK, api: makeApi({ proxyPlan }) })
+    const user = await open()
+    await user.type(screen.getByLabelText('模擬身分'), 'MOCK-ABC123')
+    const input = screen.getByLabelText('今日事務')
+    await user.type(input, '我今天要檢查')
+    await user.click(screen.getByRole('button', { name: '代填並規劃' }))
+    expect(await screen.findByText(question)).toBeInTheDocument()
+    expect(screen.getByText('AI 說明')).toBeInTheDocument()
+    await user.clear(input)
+    await user.type(input, '我要做健康檢查')
+    await user.click(screen.getByRole('button', { name: '代填並規劃' }))
+    expect(await screen.findByTestId('next-station')).toBeInTheDocument()
+    expect(proxyPlan.mock.lastCall).toEqual(['VISIT-MOCK-ABC123', '我要做健康檢查', undefined])
+  })
+
   it('TC-UI-20 空白或只有空格：不送出', async () => {
     const { api } = renderWithApp(<AdminApp />, { session: DESK })
     const user = await open()

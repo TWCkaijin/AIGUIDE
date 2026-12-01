@@ -69,7 +69,7 @@ class CheckUnavailable(Exception):
 
 @dataclass
 class PlanResult:
-    status: str  # published / out_of_scope / fallback / system_error
+    status: str  # published / need_clarification / out_of_scope / fallback / system_error
     output: Any = None
     fallback: Any = None
     attempts: list = field(default_factory=list)
@@ -117,10 +117,13 @@ def run_plan(plan_input: PlanInput, *, client, guard_ctx: GuardContext, settings
             failed_by = _check(resp, guard_ctx, settings, rule_checker, agent_checker, record)
             if failed_by is None:
                 if record.get("out_of_scope"):
-                    record["outcome"] = "out_of_scope"
-                    return PlanResult(status="out_of_scope", output=resp.data, attempts=attempts)
-                record["outcome"] = "published"
-                return PlanResult(status="published", output=resp.data, attempts=attempts)
+                    status = "out_of_scope"
+                elif record.get("clarify"):
+                    status = "need_clarification"
+                else:
+                    status = "published"
+                record["outcome"] = status
+                return PlanResult(status=status, output=resp.data, attempts=attempts)
             record["outcome"] = "rejected"
             record["failed_by"] = failed_by
 
@@ -137,6 +140,9 @@ def _check(resp, guard_ctx, settings, rule_checker, agent_checker, record) -> st
         return "guard"
     if guard.out_of_scope:
         record["out_of_scope"] = True
+        return None
+    if guard.clarify:
+        record["clarify"] = True
         return None
     if settings.checker_mode in ("rules", "both"):
         v = rule_checker(resp.data)

@@ -41,6 +41,7 @@ export const SETTINGS = {
 }
 
 export const ME = {
+  user_id: 'MOCK-TEST01',
   name: '測試病人',
   accessibility_need: true,
   today_text: null,

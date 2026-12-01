@@ -1,5 +1,5 @@
 // FR-08、FR-28：TC-UI-07～11；TC-PROP-M4
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatPage } from '../ChatPage'
@@ -175,5 +175,33 @@ describe('引導說明意圖(D-069)', () => {
     await user.click(screen.getByRole('button', { name: '我要打流感疫苗' }))
     await vi.waitFor(() => expect(plan).toHaveBeenCalledTimes(2))
     expect(plan.mock.calls[1][1]).toBe('我要打流感疫苗')
+  })
+})
+
+describe('自行輸入目的(D-070)', () => {
+  it.each(['need_intent', 'need_clarification'])('TC-UI-64 %s 保留規劃，讓病人自行輸入或直接選建議', async (status) => {
+    const message = status === 'need_intent' ? '請告訴我您今天來做什麼。' : '請問您今天要看哪一科？'
+    const suggestion = '我今天要看診'
+    const plan = vi.fn().mockResolvedValueOnce({ status, message, suggestions: [suggestion] }).mockResolvedValue(PUBLISHED)
+    renderWithApp(<ChatPage />, { api: makeApi({ plan }), plan: PUBLISHED })
+    const user = userEvent.setup()
+    const input = await screen.findByRole('textbox', { name: '今日事務' })
+    await user.type(input, '我想辦點事{Enter}')
+    expect(await screen.findByText(message, { selector: '.bubble p' })).toBeInTheDocument()
+    expect(screen.getByTestId('next-station')).toBeInTheDocument()
+    const group = within(screen.getByRole('group', { name: '建議意圖' }))
+    const other = group.getByRole('button', { name: '其他（請自行輸入）' })
+    expect(group.getAllByRole('button').at(-1)).toBe(other)
+    if (status === 'need_clarification') {
+      expect(screen.getAllByText('AI 說明')).toHaveLength(2)
+    }
+    plan.mockClear()
+    await user.type(input, '尚未送出的文字')
+    await user.click(other)
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('尚未送出的文字')
+    expect(plan).not.toHaveBeenCalled()
+    await user.click(group.getByRole('button', { name: suggestion }))
+    await vi.waitFor(() => expect(plan).toHaveBeenCalledExactlyOnceWith('VISIT-MOCK-TEST01', suggestion))
   })
 })

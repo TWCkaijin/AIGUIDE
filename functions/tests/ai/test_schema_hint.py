@@ -41,3 +41,11 @@ def test_tc_aicall_12_edges_still_sent_with_length():
                     floor_map={"nodes": {"N1": "甲"}, "edges": [["N1", "N2", 20, True, True]]})
     edge = json.loads(inp.to_json())["floor_map"]["edges"][0]
     assert edge == ["N1", "N2", 20, True, True]
+
+
+def test_tc_clr_04_next_station_description():
+    props = PLAN_OUTPUT_SCHEMA["properties"]
+    desc = props["next_station_id"].get("description", "")
+    assert "candidates" in desc and "醫囑" in desc and "空字串" in desc
+    assert set(props) == {"next_station_id", "route_node_ids", "explanation", "walk_minutes_estimate",
+                          "total_minutes_estimate", "out_of_scope", "suggest_help"}

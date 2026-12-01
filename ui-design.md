@@ -196,3 +196,10 @@
 - 「通知紀錄」與「操作紀錄」以欄名明確的表格呈現。「求助通報」在每筆即時通報旁提供處理按鈕，下方列出最近已處理紀錄。
 - 病人端的行程通知放在常駐求助列下方，用文字狀態與關閉按鈕呈現。後台與病人端沿用語意色、系統外觀與現有控制項尺寸，保留鍵盤操作及文字放大空間。
 - Apple HIG 建議採用有明確標籤及足夠操作空間的按鈕，並用現有畫面呈現前景通知。病人端 44 px、後台至少 28 px 與側欄方向鍵操作是本專案的 Web 實作選擇。[Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) · [Notifications](https://developer.apple.com/design/human-interface-guidelines/notifications)
+
+### D-070 對話反問、求助倒數與使用者 ID
+
+- 病人端把反問放在對話泡泡，標示「AI 說明」並保留目前的規劃卡。建議清單末項「其他（請自行輸入）」將焦點移到「今日事務」，由病人決定何時送出。服務台代填時也在原表單顯示問句，方便代為補答。
+- 求助清單在每則通報右側用圓餅扇形顯示剩餘時間比例，中央秒數與供螢幕閱讀器讀取的「剩餘 N 秒」提供相同資訊。通報共用伺服器時間基準。剩餘時間進入一個輪詢週期（3 秒）時轉警示色。減少動態效果時，扇形以整秒更新。
+- 個人卡在姓名下方顯示可選取的等寬使用者 ID，旁邊的「複製」按鈕方便病人核對服務台代填所需的代碼。成功時顯示「已複製」2 秒，失敗時顯示「無法複製」並可再試。
+- Apple 建議按鈕清楚說明動作，狀態使用顏色以外的線索並配合輔助使用設定。這裡的圓餅倒數、焦點移動及 Web 點擊尺寸依 D-070 與本專案介面規則決定。[Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) · [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)

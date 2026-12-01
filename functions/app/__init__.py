@@ -287,14 +287,15 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
     @require("patient")
     def me():
         s = state()
-        _, visit = s.get_or_create_visit(g.claims["uid"])
+        uid = g.claims["uid"]
+        _, visit = s.get_or_create_visit(uid)
         patient = s.patients[visit.patient_id]
         static = s.versions.static()
         done = visit.completed
         steps = [{"step_id": st.id, "name": st.name, "station_name": static.station_names[st.station],
                   "done": st.id in done}
                  for st in static.require_steps() if applies(st.when, visit.orders, visit.purpose)] if visit.confirmed else []
-        return jsonify(name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
+        return jsonify(user_id=uid, name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
                        today_text=visit.today_text, itinerary=steps)
 
     @app.get("/api/me/notifications")
@@ -390,14 +391,18 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         cands = next_candidates(static, orders=visit.orders, completed=visit.completed, purpose=purpose)
         if not cands.stations:
             return jsonify(status="no_candidates")
+        # 今日事務也可能貼有使用者 ID；只在組裝模型輸入時遮蔽，保留本人輸入的原文。
+        llm_text = text
+        for patient_id in s.patients:
+            llm_text = llm_text.replace(patient_id, "（已隱藏識別碼）")
         plan_input = PlanInput(
-            patient=llm_patient, today_text=text, candidates=tuple(sorted(cands.stations)),
+            patient=llm_patient, today_text=llm_text, candidates=tuple(sorted(cands.stations)),
             current_node=start_node,
             floor_map={"nodes": static.node_names,
                        "edges": [[e.a, e.b, e.length_m, e.accessible, e.open] for e in static.edges]})
         ctx = GuardContext(candidates=cands.stations, current_node=start_node,
                            station_nodes=static.station_nodes, node_names=static.node_names,
-                           forbidden_strings=(visit.patient_id,))
+                           forbidden_strings=tuple(s.patients))
         fallback = make_desk_fallback(static, start_node, accessibility_need=need)
         rule_checker = make_rule_checker(static, patient_orders=visit.orders, completed=visit.completed,
                                          current_node=start_node, accessibility_need=need, purpose=purpose)
@@ -408,14 +413,19 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         digest = plan_input.digest()
         s.store.set("ai_plans", plan_id, {
             "plan_id": plan_id, "visit_id": vid, "user_id": visit.user_id, "status": result.status,
-            "patient": plan_input.patient, "today_text": text, "output": result.output, "attempts": result.attempts,
+            "patient": plan_input.patient, "today_text": plan_input.today_text, "output": result.output, "attempts": result.attempts,
             **s.versions.plan_record(plan_input_digest=digest, combo=combo)})
+        body: dict = {"status": result.status, "plan_id": plan_id}
+        if result.status == "need_clarification":
+            visit.clarifying = True
+            s.mirror_visit(vid)
+            return jsonify(**body, message=result.output["explanation"], suggestions=list(INTENT_SUGGESTIONS))
         s.store.set("guide_sessions", f"GS-{vid}", {
             "session_id": f"GS-{vid}", "visit_id": vid, "user_id": visit.user_id, "current_node": start_node,
             "data_version": combo.data_version, "settings_version": combo.settings_version})
-        body: dict = {"status": result.status, "plan_id": plan_id}
         if result.status == "published":
             visit.confirmed = True  # D-049
+            visit.clarifying = False
             visit.purpose = purpose
             out = result.output
             walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
@@ -423,7 +433,6 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             visit.route_node_ids = tuple(out["route_node_ids"])
             visit.route_data_version = combo.data_version
             start_segment(visit, static, start_node, visit.last_station, time.time())
-            s.mirror_visit(vid)
             q = s.queue.display(out["next_station_id"], visit.queue_numbers.get(out["next_station_id"]))
             body.update(walk_estimate={"text": walk.text, "tag": walk.tag},
                         total_estimate={"text": total.text, "tag": total.tag},
@@ -441,6 +450,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             fb = result.fallback if result.fallback is not None else fallback("out_of_scope")
             body["fallback"] = {"kind": fb.kind, "text": fb.text, "route_node_ids": fb.route_node_ids,
                                 "needs_start_selection": fb.needs_start_selection}
+            if visit.confirmed and visit.last_station is None:
+                # 上一站已完成，輪詢或重載時也應顯示這次的備援。
+                visit.last_plan = dict(body)
+                s.mirror_visit(vid)
         return jsonify(body)
 
     def own_visit(vid: str):
@@ -500,6 +513,20 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         if not isinstance(text, str) or not text.strip():
             raise EmptyTodayText()
 
+    def plan_from_text(vid, visit, text, *, from_patient):
+        text = text.strip()
+        if not visit.clarifying:
+            if from_patient:
+                side = side_answer(state(), visit, text)
+                if side is not None:
+                    return side
+            if not visit.confirmed and needs_intent(text):  # D-069
+                return jsonify(status="need_intent", message=INTENT_PROMPT, suggestions=list(INTENT_SUGGESTIONS))
+        supplement = from_patient and visit.confirmed and text != visit.today_text  # D-059
+        if visit.today_text and (visit.clarifying or supplement):
+            text = f"{visit.today_text}\n{text}"
+        return do_plan(vid, visit, text)
+
     @app.post("/api/visits/<vid>/plan")
     @require("patient")
     def plan(vid):
@@ -507,14 +534,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         text = (request.get_json(silent=True) or {}).get("text")
         check_text(text)
         with visit.lock:
-            side = side_answer(state(), visit, text.strip())
-            if side is not None:
-                return side
-            if not visit.confirmed and needs_intent(text.strip()):  # D-069
-                return jsonify(status="need_intent", message=INTENT_PROMPT, suggestions=list(INTENT_SUGGESTIONS))
-            if visit.confirmed and visit.today_text and text.strip() != visit.today_text:
-                text = f"{visit.today_text}\n{text.strip()}"  # D-059：已有規劃時，新輸入視為補充
-            return do_plan(vid, visit, text)
+            return plan_from_text(vid, visit, text, from_patient=True)
 
     @app.post("/api/visits/<vid>/complete")
     @require("patient")
@@ -525,7 +545,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         station = visit.last_station
         with visit.lock:
             if not station or station != visit.last_station:
-                raise ValueError("還沒有可以完成的下一站")
+                raise ValueError("目前沒有可以完成的下一站，請重新告訴我您要做什麼")
             complete_station(visit, s.versions.static(), station, time.time())
             s.mirror_visit(vid)
             resp = run_planning(vid, visit, visit.today_text or "", None, visit.purpose)
@@ -569,10 +589,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         check_text(text)
         _, visit = s.get_or_create_visit(vid[len("VISIT-"):])
         with visit.lock:
-            if not visit.confirmed and needs_intent(text.strip()):  # D-069：代填也先確認意圖
-                resp = jsonify(status="need_intent", message=INTENT_PROMPT, suggestions=list(INTENT_SUGGESTIONS))
-            else:
-                resp = do_plan(vid, visit, text)
+            resp = plan_from_text(vid, visit, text, from_patient=False)
         if hasattr(resp, "get_json") and resp.status_code == 200:
             body = resp.get_json()
             body["patient_name"] = s.patients[visit.patient_id]["name"]
@@ -656,10 +673,13 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         authorize(acc, "help_alerts")
         s = state()
         with s.help_lock:
-            active = [{"id": s.help_alert_ids[uid], **alert.to_dict(), "remaining_seconds": round(rem, 1)}
-                      for uid, alert, rem in s.help_board.visible_entries(acc)]
+            board = s.help_board
+            server_time = board.now()
+            active = [{"id": s.help_alert_ids[uid], **alert.to_dict(),
+                       "remaining_seconds": rem, "expires_at": server_time + rem}
+                      for uid, alert, rem in board.visible_entries(acc, now=server_time)]
             history = {"resolved": list(s.resolved_help)} if request.args.get("include") == "resolved" else {}
-        return jsonify(alerts=active, **history)
+        return jsonify(alerts=active, server_time=server_time, ttl_seconds=board.ttl_seconds, **history)
 
     @app.post("/api/staff/help-alerts/<aid>/resolve")
     @require("staff")

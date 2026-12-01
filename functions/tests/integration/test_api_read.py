@@ -59,6 +59,47 @@ def test_tc_read_03_me_auth(env, mock_ids):
     assert env.client.get("/api/me", headers=env.staff("E30572")).status_code == 403
 
 
+def test_tc_id_01_me_returns_id_from_each_login(env, mock_ids):
+    for name, other in (("林曉安", "陳志遠"), ("陳志遠", "林曉安")):
+        response = env.client.get("/api/me", headers=env.patient(name, mock_ids),
+                                  query_string={"user_id": mock_ids[other]})
+        assert response.status_code == 200
+        assert response.get_json()["user_id"] == mock_ids[name]
+
+
+def test_tc_id_01_copied_ids_stay_out_of_planning(make_env, mock_ids):
+    seen = []
+
+    def capture(plan_input):
+        seen.append(plan_input.to_json())
+        return good_output(plan_input)
+
+    env = make_env([capture])
+    headers = env.patient("林曉安", mock_ids)
+    visit = env.client.post("/api/visits", headers=headers).get_json()["visit_id"]
+    text = f"{mock_ids['林曉安']} 和 {mock_ids['陳志遠']} 今天要看診"
+    result = env.client.post(f"/api/visits/{visit}/plan", headers=headers, json={"text": text})
+    assert result.get_json()["status"] == "published"
+    assert len(seen) == 1
+    assert "今天要看診" in seen[0]
+    assert all(patient_id not in seen[0] for patient_id in mock_ids.values())
+    assert env.client.get("/api/me", headers=headers).get_json()["today_text"] == text
+
+
+def test_tc_id_01_planner_output_with_other_patient_id_retried_before_checker(make_env, mock_ids):
+    def leaked(plan_input):
+        response = good_output(plan_input)
+        return replace(response, data={**response.data, "explanation": mock_ids["陳志遠"]})
+
+    env = make_env([leaked, good_output])
+    headers = env.patient("林曉安", mock_ids)
+    visit = env.client.post("/api/visits", headers=headers).get_json()["visit_id"]
+    result = env.client.post(f"/api/visits/{visit}/plan", headers=headers, json={"text": "今天要看診"})
+    assert result.get_json()["status"] == "published"
+    assert len(env.planner.calls) == 2
+    assert mock_ids["陳志遠"] not in result.get_json()["explanation"]
+
+
 def test_tc_read_04_static(env, mock_ids):
     body = env.client.get("/api/static", headers=env.patient("林曉安", mock_ids)).get_json()
     assert body["data_version"]

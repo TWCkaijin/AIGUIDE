@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useApp } from '../AppContext'
 import { HelpButton } from '../components/HelpButton'
 import { Icon } from '../components/Icon'
@@ -13,12 +13,13 @@ interface Bubble {
   role: 'user' | 'note'
   text: string
   afterPlan?: boolean // 規則回覆與其提問顯示在規劃卡片下方，不用捲回上面找
-  suggestions?: string[] // D-069：need_intent 的建議意圖
+  suggestions?: string[]
+  aiQuestion?: boolean
   confirm?: boolean // D-058：抵達確認卡，等使用者按「確認已完成」或「還沒」
 }
 
-// D-057、D-058：這些回覆由規則程式產生，顯示為對話訊息，不取代目前的規劃卡片
-const SIDE_STATUSES = ['queue_answer', 'arrival_confirm', 'need_intent']
+// 這些回覆顯示為對話訊息，保留目前的規劃卡片。
+const SIDE_STATUSES = ['queue_answer', 'arrival_confirm', 'need_intent', 'need_clarification']
 
 // D-049：介面示範用範例問題(不含病人個資、診斷、醫囑代碼)
 const EXAMPLE_PROMPTS = [
@@ -32,6 +33,7 @@ const EXAMPLE_PROMPTS = [
 
 export function ChatPage() {
   const { api, plan, setPlan, staticData, setStationId } = useApp()
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState('')
   const [lastPrompt, setLastPrompt] = useState('')
   const [messages, setMessages] = useState<Bubble[]>([])
@@ -49,7 +51,11 @@ export function ChatPage() {
       if (SIDE_STATUSES.includes(result.status)) {
         setMessages((prev) => [
           ...prev.map((m, i) => (i === prev.length - 1 && m.role === 'user' ? { ...m, afterPlan: true } : m)),
-          { id: prev.length + 1, role: 'note', text: result.message ?? '', afterPlan: true, confirm: result.status === 'arrival_confirm', suggestions: result.suggestions },
+          {
+            id: prev.length + 1, role: 'note', text: result.message ?? '', afterPlan: true,
+            confirm: result.status === 'arrival_confirm', aiQuestion: result.status === 'need_clarification',
+            suggestions: ['need_intent', 'need_clarification'].includes(result.status) ? result.suggestions ?? [] : undefined,
+          },
         ])
       } else {
         setMessages((prev) => prev.map((m) => (m.afterPlan ? { ...m, afterPlan: false } : m)))
@@ -100,14 +106,20 @@ export function ChatPage() {
           ) : (
             <div key={m.id} className="bubble-row bubble-row-ai bubble-enter">
               <div className="bubble bubble-ai">
-                <p>{m.text}</p>
-                {m.suggestions && m.suggestions.length > 0 && (
+                <div role="status">
+                  {m.aiQuestion && <span className="badge">AI 說明</span>}
+                  <p>{m.text}</p>
+                </div>
+                {m.suggestions && (
                   <div className="intent-suggestions" role="group" aria-label="建議意圖">
                     {m.suggestions.map((sg) => (
                       <button key={sg} type="button" className="btn-tinted" disabled={busy} onClick={() => submitQuery(sg)}>
                         {sg}
                       </button>
                     ))}
+                    <button type="button" className="btn-tinted" disabled={busy} onClick={() => inputRef.current?.focus()}>
+                      其他（請自行輸入）
+                    </button>
                   </div>
                 )}
                 {m.confirm && (
@@ -243,6 +255,7 @@ export function ChatPage() {
         <div className="composer-pill">
           <textarea
             id="today"
+            ref={inputRef}
             className="composer-input"
             rows={1}
             value={text}

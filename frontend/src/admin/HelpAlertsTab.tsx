@@ -6,6 +6,23 @@ import type { HelpAlert, ResolvedAlert } from '../types'
 
 const POLL_MS = 3000 // D-061：通報 10 秒沒續報就消失，輪詢間隔 3 秒
 
+function Countdown({ remaining, ttl }: { remaining: number; ttl?: number }) {
+  const seconds = Math.max(0, Math.ceil(remaining))
+  if (!ttl) return <span className="caption pill pill-neutral">剩餘 {seconds} 秒</span>
+  const fraction = Math.min(1, Math.max(0, remaining / ttl))
+  const style = {
+    '--remaining-angle': `${fraction}turn`,
+    '--whole-second-angle': `${Math.min(1, seconds / ttl)}turn`,
+  } as CSSProperties
+  return (
+    <span className="help-countdown" role="timer" data-fraction={fraction}
+      data-expiring={remaining <= POLL_MS / 1000} style={style}>
+      <span aria-hidden="true" className="help-countdown-number"><b>{seconds}</b><small>秒</small></span>
+      <span className="sr-only">剩餘 {seconds} 秒</span>
+    </span>
+  )
+}
+
 export function HelpAlertsTab() {
   const { api } = useApp()
   const [alerts, setAlerts] = useState<HelpAlert[]>([])
@@ -16,7 +33,7 @@ export function HelpAlertsTab() {
   const [loaded, setLoaded] = useState(false)
   const [updatedAt, setUpdatedAt] = useState('')
   const [error, setError] = useState('')
-  const [fetchedAt, setFetchedAt] = useState(() => Date.now())
+  const [clock, setClock] = useState<{ offset: number; ttl?: number }>({ offset: 0 })
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -29,9 +46,12 @@ export function HelpAlertsTab() {
         const data = await api.helpAlerts(true)
         if (!active) return
         const received = Date.now()
-        setAlerts(data.alerts)
+        const serverTime = data.server_time ?? received / 1000
+        setClock({ offset: serverTime - received / 1000, ttl: data.ttl_seconds })
+        // D-061 的舊回應只有剩餘秒數，也以同一個時鐘倒數。
+        setAlerts(data.alerts.map(a => a.expires_at === undefined && a.remaining_seconds !== undefined
+          ? { ...a, expires_at: serverTime + a.remaining_seconds } : a))
         setResolved(data.resolved ?? [])
-        setFetchedAt(received)
         setNow(received)
         setUpdatedAt(new Date(received).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }))
         setError('')
@@ -47,7 +67,7 @@ export function HelpAlertsTab() {
     }
     void load()
     const timer = setInterval(load, POLL_MS)
-    const tick = setInterval(() => setNow(Date.now()), 1000)
+    const tick = setInterval(() => setNow(Date.now()), 250)
     return () => {
       active = false
       clearInterval(timer)
@@ -99,10 +119,8 @@ export function HelpAlertsTab() {
                     </em>
                   )}
                 </div>
-                {a.remaining_seconds !== undefined && (
-                  <span className="caption pill pill-neutral">
-                    剩餘 {Math.max(0, Math.ceil(a.remaining_seconds - (now - fetchedAt) / 1000))} 秒
-                  </span>
+                {a.expires_at !== undefined && (
+                  <Countdown remaining={a.expires_at - (now / 1000 + clock.offset)} ttl={clock.ttl} />
                 )}
               </div>
               <span className="alert-card-location">

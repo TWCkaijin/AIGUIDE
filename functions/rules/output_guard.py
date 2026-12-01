@@ -42,6 +42,7 @@ class GuardResult:
     ok: bool
     errors: list[str] = field(default_factory=list)
     out_of_scope: bool = False
+    clarify: bool = False
 
 
 def _is_number_or_null(v) -> bool:
@@ -83,21 +84,22 @@ def _mentioned_names(text: str, names: set[str]) -> set[str]:
     return found
 
 
-def _check_guidance(data, ctx: GuardContext) -> list[str]:
+def _check_guidance(data, ctx: GuardContext, *, clarify: bool) -> list[str]:
     errors: list[str] = []
     station = data["next_station_id"]
     route: list[str] = data["route_node_ids"]
+    target = ctx.station_nodes.get(station)
 
     # 必須包含
-    if station not in ctx.candidates:
-        errors.append(f"must.next_station_not_candidate:{station}")
-    if not route or route[0] != ctx.current_node:
-        errors.append("must.route_start")
-    target = ctx.station_nodes.get(station)
-    if not route or target is None or route[-1] != target:
-        errors.append("must.route_end")
+    if not clarify:
+        if station not in ctx.candidates:
+            errors.append(f"must.next_station_not_candidate:{station}")
+        if not route or route[0] != ctx.current_node:
+            errors.append("must.route_start")
+        if not route or target is None or route[-1] != target:
+            errors.append("must.route_end")
     if not data["explanation"].strip():
-        errors.append("must.explanation_empty")
+        errors.append("must.clarify_question_empty" if clarify else "must.explanation_empty")
 
     # 不得出現
     for node in route:
@@ -135,5 +137,6 @@ def check_plan_output(raw, *, stop_reason: str, ctx: GuardContext) -> GuardResul
         # 超出就醫流程範圍：不顯示導引，改由 R-DESK 顯示固定文案(design.md 第 4 節、AC-21.3)
         return GuardResult(ok=True, out_of_scope=True)
 
-    errors = _check_guidance(data, ctx)
-    return GuardResult(ok=not errors, errors=errors)
+    clarify = data["next_station_id"] == "" and data["route_node_ids"] == []
+    errors = _check_guidance(data, ctx, clarify=clarify)
+    return GuardResult(ok=not errors, errors=errors, clarify=clarify and not errors)

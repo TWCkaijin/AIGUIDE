@@ -743,3 +743,17 @@
 | TC-INTENT-02 | POST plan 泛稱句 | 回 need_intent 與建議清單；不呼叫 AI、不確認行程、今日事務未寫入 |
 | TC-INTENT-03 | 已有規劃時 | 不攔截；服務台代填泛稱句同樣回 need_intent |
 | TC-UI-63 | 對話頁 | need_intent 顯示訊息與可點選建議，點選後以該句送出規劃 |
+
+## 補充：D-070
+
+| 編號 | 內容 | 預期 |
+|---|---|---|
+| TC-CLR-01 | 守門規則：next_station_id 為空、route 為空、explanation 有問句 | 視為反問(clarify)，不是錯誤；explanation 空則拒絕；out_of_scope 優先 |
+| TC-CLR-02 | POST plan，AI 反問 | 回 need_clarification 與問句；不建立行程；今日行程仍為空 |
+| TC-CLR-03 | 反問後使用者再輸入 | 與前一句合併後再規劃(AI 看到兩句)，成功後發布 |
+| TC-CLR-04 | 輸出欄位說明 | next_station_id 說明含 candidates 與有醫囑也只能選候選；仍是原 7 欄 |
+| TC-UI-64 | need_intent／need_clarification | 建議後有「其他（請自行輸入）」，按下後輸入框取得焦點、不送出 |
+| TC-HELP-13 | GET help-alerts | 回 server_time 與各通報 expires_at、ttl |
+| TC-HELP-14 | 後台倒數 | 圓盤依剩餘比例顯示；多張共用單一計時器；仍有「剩餘 N 秒」文字 |
+| TC-ID-01 | GET /api/me | 回 user_id |
+| TC-ID-02 | 使用者資訊頁 | 顯示「使用者 ID」與複製按鈕 |
