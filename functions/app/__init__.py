@@ -20,6 +20,7 @@ from ai.agent_checker import make_agent_checker
 from ai.claude_client import AiPlanResponse, AiUnavailable, ClaudePlannerClient, default_sdk
 from rules import auth_mock
 from rules.candidates import next_candidates
+from rules.intent import INTENT_PROMPT, INTENT_SUGGESTIONS, needs_intent
 from rules.purpose import detect_purpose
 from rules.help_alert import HelpBoard, build_help_alert, help_prompt
 from rules.impact import find_impact, session_for_visit
@@ -509,6 +510,8 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             side = side_answer(state(), visit, text.strip())
             if side is not None:
                 return side
+            if not visit.confirmed and needs_intent(text.strip()):  # D-069
+                return jsonify(status="need_intent", message=INTENT_PROMPT, suggestions=list(INTENT_SUGGESTIONS))
             if visit.confirmed and visit.today_text and text.strip() != visit.today_text:
                 text = f"{visit.today_text}\n{text.strip()}"  # D-059：已有規劃時，新輸入視為補充
             return do_plan(vid, visit, text)
@@ -566,7 +569,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         check_text(text)
         _, visit = s.get_or_create_visit(vid[len("VISIT-"):])
         with visit.lock:
-            resp = do_plan(vid, visit, text)
+            if not visit.confirmed and needs_intent(text.strip()):  # D-069：代填也先確認意圖
+                resp = jsonify(status="need_intent", message=INTENT_PROMPT, suggestions=list(INTENT_SUGGESTIONS))
+            else:
+                resp = do_plan(vid, visit, text)
         if hasattr(resp, "get_json") and resp.status_code == 200:
             body = resp.get_json()
             body["patient_name"] = s.patients[visit.patient_id]["name"]

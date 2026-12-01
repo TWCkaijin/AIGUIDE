@@ -461,3 +461,7 @@
 - 查因：就醫進度只存函式執行個體記憶體，Firestore 只鏡射部分欄位——換執行個體或重載就遺失 `last_station`、確認狀態等；服務台代填的結果也沒有路徑傳回病人端。
 - 修正：`Visit.state()/load_state()` 完整狀態寫入 Firestore，`sync_visit/sync_all` 每次存取前讀回(以 store 為準)；新增 `last_plan` 與 `GET /api/visits/<vid>/current-plan`；病人端 `PlanSync` 每 5 秒同步；使用者資訊頁移除「今日行程」。既有兩個測試因直接改記憶體而補 `mirror_visit`(隨決策調整)。
 - 結果：Python 457 通過(僅本機測試碼失敗)、前端 116 通過、build 通過、lint 2 個既有 warning。**未在 Firestore Emulator 或線上實測**；推送部署後線上才生效。
+
+## 2026-12-02 引導說明意圖(D-069)
+- 使用者指出：點「我剛到醫院」這類沒有目的的句子，系統應引導再次輸入意圖，而不是預設一般門診。新增 `rules/intent.py`(泛稱句型＋意圖詞表)；`plan` 與服務台代填在未確認行程時遇到泛稱句回 `need_intent`(不呼叫 AI、不寫今日事務)；對話頁顯示固定訊息與 6 個可點選建議。
+- 結果：Python 462 通過(僅本機測試碼失敗)、前端 117 通過、build 通過、lint 2 個既有 warning。詞表為開發端草擬，漏判時仍會進入 AI。瀏覽器未實際操作；未部署。

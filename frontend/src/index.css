@@ -5091,3 +5091,7 @@ textarea {
 .admin-table th { font-weight: 600; }
 .admin-table tbody tr:last-child td { border-bottom: 0; }
 .alert-card .btn-tinted { align-self: flex-start; }
+
+/* D-069：建議意圖按鈕 */
+.intent-suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.intent-suggestions .btn-tinted { min-height: 44px; }

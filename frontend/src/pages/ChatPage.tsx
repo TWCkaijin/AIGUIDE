@@ -13,11 +13,12 @@ interface Bubble {
   role: 'user' | 'note'
   text: string
   afterPlan?: boolean // 規則回覆與其提問顯示在規劃卡片下方，不用捲回上面找
+  suggestions?: string[] // D-069：need_intent 的建議意圖
   confirm?: boolean // D-058：抵達確認卡，等使用者按「確認已完成」或「還沒」
 }
 
 // D-057、D-058：這些回覆由規則程式產生，顯示為對話訊息，不取代目前的規劃卡片
-const SIDE_STATUSES = ['queue_answer', 'arrival_confirm']
+const SIDE_STATUSES = ['queue_answer', 'arrival_confirm', 'need_intent']
 
 // D-049：介面示範用範例問題(不含病人個資、診斷、醫囑代碼)
 const EXAMPLE_PROMPTS = [
@@ -48,7 +49,7 @@ export function ChatPage() {
       if (SIDE_STATUSES.includes(result.status)) {
         setMessages((prev) => [
           ...prev.map((m, i) => (i === prev.length - 1 && m.role === 'user' ? { ...m, afterPlan: true } : m)),
-          { id: prev.length + 1, role: 'note', text: result.message ?? '', afterPlan: true, confirm: result.status === 'arrival_confirm' },
+          { id: prev.length + 1, role: 'note', text: result.message ?? '', afterPlan: true, confirm: result.status === 'arrival_confirm', suggestions: result.suggestions },
         ])
       } else {
         setMessages((prev) => prev.map((m) => (m.afterPlan ? { ...m, afterPlan: false } : m)))
@@ -100,6 +101,15 @@ export function ChatPage() {
             <div key={m.id} className="bubble-row bubble-row-ai bubble-enter">
               <div className="bubble bubble-ai">
                 <p>{m.text}</p>
+                {m.suggestions && m.suggestions.length > 0 && (
+                  <div className="intent-suggestions" role="group" aria-label="建議意圖">
+                    {m.suggestions.map((sg) => (
+                      <button key={sg} type="button" className="btn-tinted" disabled={busy} onClick={() => submitQuery(sg)}>
+                        {sg}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {m.confirm && (
                   <div className="arrival-actions">
                     <button type="button" className="btn-filled" disabled={busy} onClick={submitComplete}>

@@ -161,3 +161,19 @@ describe('第二輪改版(D-057～D-059)', () => {
     expect(await screen.findByText(/預計等候約 57 分鐘/)).toBeInTheDocument()
   })
 })
+
+describe('引導說明意圖(D-069)', () => {
+  it('TC-UI-63 need_intent 顯示訊息與可點選建議，點選後以該句送出', async () => {
+    const plan = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 'need_intent', message: '請告訴我您今天來做什麼。', suggestions: ['我要打流感疫苗', '我要開診斷證明'] })
+      .mockResolvedValue(PUBLISHED)
+    renderWithApp(<ChatPage />, { api: makeApi({ plan }) })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('今日事務'), '我剛到醫院{Enter}')
+    expect(await screen.findByText('請告訴我您今天來做什麼。')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '我要打流感疫苗' }))
+    await vi.waitFor(() => expect(plan).toHaveBeenCalledTimes(2))
+    expect(plan.mock.calls[1][1]).toBe('我要打流感疫苗')
+  })
+})

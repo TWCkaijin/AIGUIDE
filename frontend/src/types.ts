@@ -35,6 +35,8 @@ export interface PlanResult {
   queue?: QueueDisplay
   show_help_button?: boolean
   fallback?: Fallback
+  /** D-069：need_intent 時的建議意圖，點選等同輸入該句 */
+  suggestions?: string[]
 }
 
 /** 地圖示意座標、牆壁與走廊折線(D-050)；只是畫面用資料，沒有時前端退回演算法示意圖。 */
