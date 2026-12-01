@@ -34,6 +34,7 @@ class Visit:
         self._registered = frozenset(registered_exams)
         self.log: list[tuple[str, float]] = []
         self.today_text: str | None = None
+        self.confirmed = False  # D-049：AI 規劃成功發布後才為 True，今日行程才顯示
 
     @property
     def orders(self) -> tuple[str, ...]:

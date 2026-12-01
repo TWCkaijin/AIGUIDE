@@ -63,3 +63,20 @@ export const FALLBACK = {
     needs_start_selection: false,
   },
 }
+
+// 畫面測試用的示意座標(D-050)：一樓有一道牆；E1 沿走廊轉彎；E2 是跨樓層路段(沒有折線)。
+export const LAYOUT = {
+  floors: {
+    '1F': { width: 400, height: 300, walls: [[200, 0, 200, 100], [200, 200, 200, 300]] },
+    '2F': { width: 400, height: 300, walls: [] as number[][] },
+  },
+  nodes: {
+    N1_REGISTRATION: [100, 300],
+    N1_LOBBY: [300, 200],
+    N1_SERVICE_DESK: [350, 250],
+    N2_BLOOD_DRAW: [150, 150],
+  } as Record<string, number[]>,
+  paths: { E1: [[100, 300], [100, 200], [300, 200]] } as Record<string, number[][]>,
+}
+
+export const STATIC_WITH_LAYOUT = { ...STATIC, layout: LAYOUT }

@@ -129,8 +129,11 @@ class VersionStore:
     def map_layout(self, combo: VersionCombo | None = None) -> dict:
         """樓層與節點的顯示資料(樓層、節點種類)，唯讀副本；路段仍以 static() 為準。"""
         m = self._data[(combo or self.active).data_version]["map"]
-        return {"floors": copy.deepcopy(m["floors"]), "nodes": copy.deepcopy(m["nodes"]),
-                "hospital_name": m.get("hospital_name", "")}
+        out = {"floors": copy.deepcopy(m["floors"]), "nodes": copy.deepcopy(m["nodes"]),
+               "hospital_name": m.get("hospital_name", "")}
+        if "layout" in m:  # D-050：示意座標／走廊／牆壁，沒有就省略
+            out["layout"] = copy.deepcopy(m["layout"])
+        return out
 
     def plan_record(self, *, plan_input_digest: str) -> dict:
         return {"data_version": self.active.data_version, "settings_version": self.active.settings_version,

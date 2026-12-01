@@ -224,7 +224,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         done = visit.completed
         steps = [{"step_id": st.id, "name": st.name, "station_name": static.station_names[st.station],
                   "done": st.id in done}
-                 for st in static.require_steps() if applies(st.when, visit.orders)]
+                 for st in static.require_steps() if applies(st.when, visit.orders)] if visit.confirmed else []
         return jsonify(name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
                        today_text=visit.today_text, itinerary=steps)
 
@@ -234,9 +234,10 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         s = state()
         static, layout = s.versions.static(), s.versions.map_layout()
         station_role = {x["id"]: x["role"] for x in s.raw["stations"]["stations"]}
+        extra = {"layout": layout["layout"]} if "layout" in layout else {}
         return jsonify(
             data_version=static.version, hospital_name=layout["hospital_name"], floors=layout["floors"],
-            nodes=layout["nodes"],
+            nodes=layout["nodes"], **extra,
             edges=[{"id": e.id, "from": e.a, "to": e.b, "length_m": e.length_m, "accessible": e.accessible,
                     "open": e.open} for e in static.edges],
             stations=[{"id": sid, "name": name, "node_id": static.station_nodes[sid],
@@ -310,6 +311,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             "settings_version": s.versions.active.settings_version})
         body: dict = {"status": result.status, "plan_id": plan_id}
         if result.status == "published":
+            visit.confirmed = True  # D-049
             out = result.output
             walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
             q = s.queue.display(out["next_station_id"])

@@ -28,6 +28,8 @@ def _plan(env, mock_ids, name="林曉安"):
 
 def test_tc_read_01_me(env, mock_ids):
     h = env.patient("林曉安", mock_ids)
+    vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
+    env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "抽血", "start_node": START})  # D-049：經 AI 確認後才有行程
     r = env.client.get("/api/me", headers=h)
     assert r.status_code == 200
     body = r.get_json()
@@ -44,6 +46,7 @@ def test_tc_read_02_me_done(env, mock_ids):
     # 站點登錄完成沒有對外 API(D-045)：直接寫入後端狀態模擬站點人員
     state = env.client.application.config["STATE_GETTER"]()
     state.visits[vid].complete_step("STEP_REGISTRATION", 1.0)
+    state.visits[vid].confirmed = True  # D-049：模擬已經 AI 確認
     items = env.client.get("/api/me", headers=h).get_json()["itinerary"]
     done = {s["step_id"]: s["done"] for s in items}
     assert done["STEP_REGISTRATION"] is True
@@ -167,3 +170,41 @@ def test_tc_read_13_help_landmark(env, mock_ids):
     h2 = env.patient("林曉安", mock_ids)
     r = env.client.post("/api/help", headers=h2, json={})
     assert r.status_code == 201 and r.get_json()["landmark"] is None
+
+
+def test_tc_api_20_itinerary_empty_before_ai(env, mock_ids):
+    h = env.patient("林曉安", mock_ids)
+    body = env.client.get("/api/me", headers=h).get_json()
+    assert body["itinerary"] == []
+    assert body["name"] == "林曉安" and "today_text" in body
+
+
+def test_tc_api_21_confirmed_only_when_published(env, make_env, mock_ids):
+    from tests.integration.conftest import out_of_scope_output
+    h = env.patient("林曉安", mock_ids)
+    vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
+    # (b) 需選起點
+    env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "抽血"})
+    assert env.client.get("/api/me", headers=h).get_json()["itinerary"] == []
+    # (a) 發布
+    r = env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "抽血", "start_node": START})
+    assert r.get_json()["status"] == "published"
+    assert len(env.client.get("/api/me", headers=h).get_json()["itinerary"]) == 6
+    # (c) 再重新規劃仍已確認
+    env.client.post(f"/api/visits/{vid}/replan", headers=h, json={"supplement": "我需要輪椅", "start_node": START})
+    assert len(env.client.get("/api/me", headers=h).get_json()["itinerary"]) == 6
+    # (b) 超出範圍
+    env2 = make_env([out_of_scope_output])
+    h2 = env2.patient("林曉安", mock_ids)
+    vid2 = env2.client.post("/api/visits", headers=h2).get_json()["visit_id"]
+    r = env2.client.post(f"/api/visits/{vid2}/plan", headers=h2, json={"text": "今天天氣", "start_node": START})
+    assert r.get_json()["status"] != "published"
+    assert env2.client.get("/api/me", headers=h2).get_json()["itinerary"] == []
+
+
+def test_tc_map_04_static_has_layout(env, mock_ids):
+    body = env.client.get("/api/static", headers=env.patient("林曉安", mock_ids)).get_json()
+    lay = body["layout"]
+    assert set(lay["floors"]) == {"1F", "2F"} and lay["floors"]["1F"]["walls"]
+    assert lay["nodes"]["N1_ENTRANCE"] == [500, 550] and "E01" in lay["paths"]
+    assert "_status" not in lay or isinstance(lay["_status"], str)

@@ -73,3 +73,19 @@ describe('AI 對話頁', () => {
     expect(replan.mock.calls[0].slice(0, 2)).toEqual(['VISIT-MOCK-TEST01', '想先去廁所'])
   })
 })
+
+describe('範例問題(D-049)', () => {
+  it('TC-UI-43 有可點選的範例問題；點選即以該問題送出規劃', async () => {
+    const api = makeApi({ plan: vi.fn().mockResolvedValue(PUBLISHED) })
+    renderWithApp(<ChatPage />, { api })
+    const user = userEvent.setup()
+    const list = await screen.findByRole('list', { name: '範例問題' })
+    const buttons = screen.getAllByRole('button').filter((b) => list.contains(b))
+    expect(buttons.length).toBeGreaterThanOrEqual(3)
+    const text = buttons[0].textContent ?? ''
+    await user.click(buttons[0])
+    await vi.waitFor(() => expect(api.plan).toHaveBeenCalled())
+    expect((api.plan as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe(text.trim())
+    expect(await screen.findByText(text.trim(), { selector: '.bubble *, .bubble' })).toBeInTheDocument()
+  })
+})

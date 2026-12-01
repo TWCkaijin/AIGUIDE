@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { useApp } from '../../AppContext'
 import { PUBLISHED, STATIC } from '../../test/fixtures'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MapPage } from '../MapPage'
 import { makeApi, renderWithApp } from '../../test/render'
 
@@ -66,5 +66,76 @@ describe('醫院地圖頁', () => {
     expect(dashed).not.toBeNull()
     expect(dashed?.getAttribute('stroke-dasharray')).toBeTruthy()
     expect(within(plan1).getByText(/暫停開放/)).toBeInTheDocument()
+  })
+})
+
+// ---- 產品化改版 v3(D-050；TC-UI-44～47) ----
+import userEvent from '@testing-library/user-event'
+import { STATIC_WITH_LAYOUT } from '../../test/fixtures'
+
+const withLayout = () => makeApi({ staticData: vi.fn().mockResolvedValue(STATIC_WITH_LAYOUT) })
+
+describe('醫院地圖 v3', () => {
+  it('TC-UI-44 放大、縮小、重設視野；有上下限', async () => {
+    renderWithApp(<MapPage />, { api: withLayout() })
+    const view = await screen.findByTestId('map-viewport')
+    const zoom = () => Number(view.getAttribute('data-zoom'))
+    const user = userEvent.setup()
+    const start = zoom()
+    await user.click(screen.getByRole('button', { name: '放大' }))
+    expect(zoom()).toBeGreaterThan(start)
+    await user.click(screen.getByRole('button', { name: '重設視野' }))
+    expect(zoom()).toBe(start)
+    await user.click(screen.getByRole('button', { name: '縮小' }))
+    expect(zoom()).toBeLessThan(start)
+    for (let i = 0; i < 30; i++) await user.click(screen.getByRole('button', { name: '放大' }))
+    const max = zoom()
+    await user.click(screen.getByRole('button', { name: '放大' }))
+    expect(zoom()).toBe(max)
+    for (let i = 0; i < 60; i++) await user.click(screen.getByRole('button', { name: '縮小' }))
+    const min = zoom()
+    await user.click(screen.getByRole('button', { name: '縮小' }))
+    expect(zoom()).toBe(min)
+  })
+
+  it('TC-UI-45 聚焦路線：切到路線起點所在樓層；沒有路線時停用', async () => {
+    const { unmount } = renderWithApp(<MapPage />, { api: withLayout() })
+    expect(await screen.findByRole('button', { name: '聚焦路線' })).toBeDisabled()
+    unmount()
+    renderWithApp(<MapPage />, { api: withLayout(), plan: PUBLISHED as never })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '二樓' }))
+    const view = screen.getByTestId('map-viewport')
+    const before = view.getAttribute('data-zoom')
+    await user.click(screen.getByRole('button', { name: '聚焦路線' }))
+    expect(screen.getByRole('button', { name: '一樓' })).toHaveAttribute('aria-pressed', 'true')
+    expect(view.getAttribute('data-zoom')).not.toBeNull()
+    expect(before).not.toBeNull()
+  })
+
+  it('TC-UI-46 逐步導覽：第 n 步／共 m 步，上一步／下一步，跨樓層自動換樓層', async () => {
+    renderWithApp(<MapPage />, { api: withLayout(), plan: PUBLISHED as never })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '逐步導覽' }))
+    const panel = screen.getByRole('region', { name: '逐步導覽' })
+    expect(within(panel).getByText('第 1 步／共 2 步')).toBeInTheDocument()
+    expect(within(panel).getByText('從測試掛號櫃檯走到測試一樓大廳')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: '上一步' })).toBeDisabled()
+    await user.click(within(panel).getByRole('button', { name: '下一步' }))
+    expect(within(panel).getByText('第 2 步／共 2 步')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: '下一步' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '二樓' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.querySelectorAll('[data-guide-active="true"]').length).toBeGreaterThan(0)
+    await user.click(within(panel).getByRole('button', { name: '上一步' }))
+    expect(within(panel).getByText('第 1 步／共 2 步')).toBeInTheDocument()
+  })
+
+  it('TC-UI-47 有 layout：路線沿走廊折線、牆壁畫出來', async () => {
+    renderWithApp(<MapPage />, { api: withLayout(), plan: PUBLISHED as never })
+    const plan1 = await screen.findByRole('img', { name: /一樓示意平面圖/ })
+    expect(plan1.querySelectorAll('[data-wall]').length).toBe(2)
+    const line = plan1.querySelector('[data-testid="route-line-1F"]')
+    expect(line?.getAttribute('data-points')).toContain('100,200')
+    expect(line?.getAttribute('data-points')).toBe('100,300 100,200 300,200')
   })
 })

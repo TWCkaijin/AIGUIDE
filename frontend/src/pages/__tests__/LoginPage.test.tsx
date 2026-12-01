@@ -36,4 +36,12 @@ describe('登入頁', () => {
     expect(api.login).toHaveBeenCalledWith('MOCK-ABC123', 'right-code')
     expect(await screen.findByRole('heading', { name: 'AI 對話' })).toBeInTheDocument()
   })
+
+  it('TC-UI-48 登入頁有「員工後台登入」連結；後台登入頁有「回病人端」連結', async () => {
+    const { unmount } = renderWithApp(<AppRoutes />, { route: '/login', session: null })
+    expect(await screen.findByRole('link', { name: '員工後台登入' })).toHaveAttribute('href', '/admin')
+    unmount()
+    renderWithApp(<AppRoutes />, { route: '/admin', session: null })
+    expect(await screen.findByRole('link', { name: '回病人端' })).toHaveAttribute('href', '/login')
+  })
 })

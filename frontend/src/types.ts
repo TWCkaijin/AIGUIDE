@@ -35,7 +35,15 @@ export interface PlanResult {
   fallback?: Fallback
 }
 
+/** 地圖示意座標、牆壁與走廊折線(D-050)；只是畫面用資料，沒有時前端退回演算法示意圖。 */
+export interface MapLayout {
+  floors: Record<string, { width: number; height: number; walls: number[][] }>
+  nodes: Record<string, number[]>
+  paths: Record<string, number[][]>
+}
+
 export interface StaticData {
+  layout?: MapLayout
   data_version: string
   hospital_name: string
   floors: { id: string; name: string }[]

@@ -117,6 +117,10 @@ def main(d: Path) -> list[str]:
         for o in p["orders"]:
             if o not in exam_ids:
                 errs.append(f"病人 {p['mock_id']} 的醫囑 {o} 不存在")
+    if "layout" in m:  # D-050
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functions"))
+        from rules.map_layout import validate_layout
+        errs += [f"layout：{e}" for e in validate_layout(m)]
     return errs
 
 
