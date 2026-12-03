@@ -253,6 +253,7 @@
 
 - [x] 24.1 依專案現況撰寫 `deliverables/ai-spec-final.html`(PDF 同名)，含問題背景、使用者、User Story、輸入、輸出、AI 任務、流程圖、風險與倫理
 - [x] 24.2 由 agy(hydrogen medium)審查並修正，Claude 逐項核對事實後採用
+- [x] 24.4 依期中簡報補入文獻數據與 PICO，輸出 `deliverables/ai-spec-final.docx`(含流程圖)
 - [ ] 24.3 小組核對內容(證據來源、基準值、文獻書目)並決定繳交格式
 
 ---
