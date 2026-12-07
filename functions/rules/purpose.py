@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 PURPOSE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("morgue", ("太平間", "遺體", "往生")),  # D-071
     ("military", ("兵役", "役男", "徵兵")),
     ("checkup", ("健康檢查", "健檢", "自費檢查")),
     ("vaccine", ("疫苗", "預防針", "預防接種", "打針")),
@@ -12,7 +13,7 @@ PURPOSE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("refill", ("連續處方", "慢性病處方", "慢箋", "領慢性病藥", "只領藥", "直接領藥")),
 )
 PURPOSES = ("regular",) + tuple(p for p, _ in PURPOSE_KEYWORDS)
-MILITARY_KEYWORDS = PURPOSE_KEYWORDS[0][1]
+MILITARY_KEYWORDS = dict(PURPOSE_KEYWORDS)["military"]
 
 
 def detect_purpose(text: str | None) -> str:

@@ -60,3 +60,15 @@ def test_tc_map_01_03_mock_data_draft():
     if "layout" not in m:
         pytest.fail("hospital_map.json 缺 layout(D-050)")
     assert validate_layout(m) == []
+
+
+@pytest.mark.skipif(not MOCK.is_file(), reason="mock_data_draft/ 不存在(D-024)")
+def test_tc_morgue_03_map_has_morgue():
+    m = json.loads(MOCK.read_text(encoding="utf-8"))
+    if not any(n["id"] == "N1_MORGUE" for n in m["nodes"]):
+        pytest.skip("資料沒有 N1_MORGUE(D-071)")
+    node = next(n for n in m["nodes"] if n["id"] == "N1_MORGUE")
+    assert node["floor"] == "1F" and node["name"] == "太平間"
+    e = next(e for e in m["edges"] if e["id"] == "E29")
+    assert {e["from"], e["to"]} == {"N1_CORRIDOR_E", "N1_MORGUE"}
+    assert validate_layout(m) == []

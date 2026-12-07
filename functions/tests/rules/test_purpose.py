@@ -15,6 +15,7 @@ def test_tc_flow_01_detect_purpose():
         "vaccine": ("我要打流感疫苗", "來打預防針", "預防接種"),
         "certificate": ("我要開診斷證明", "想申請證明書"),
         "refill": ("我來領慢性病連續處方箋", "拿慢箋的藥", "我只領藥"),
+        "morgue": ("太平間在哪裡", "我要去看遺體", "家屬來往生室"),
         "regular": ("我要抽血", "我是A50", "看完診後要領藥", ""),
     }
     for purpose, texts in cases.items():
@@ -22,6 +23,7 @@ def test_tc_flow_01_detect_purpose():
             assert detect_purpose(t) == purpose, t
     assert set(PURPOSES) == set(cases)
     assert detect_purpose("兵役體檢前先做健康檢查") == "military"  # 先符合者為準
+    assert detect_purpose("太平間 兵役") == "morgue"  # D-071：太平間排在最前
 
 
 def test_applies_purpose_rules():
@@ -67,3 +69,17 @@ def test_tc_flow_02_checkup_order_and_report_gate(raw):
     c3 = next_candidates(st, orders=[], completed={"STEP_CK_REG", "STEP_CK_BLOOD", "STEP_CK_ECG", "STEP_CK_US",
                                                    "STEP_CK_XRAY"}, purpose="checkup")
     assert c3.stations == frozenset({"ST_CHECKUP_DESK"})
+
+
+def test_tc_morgue_02_candidates_by_purpose(raw):
+    st = _static(raw, "STEP_MORGUE")
+    m = next_candidates(st, orders=[], completed=set(), purpose="morgue")
+    assert m.stations == frozenset({"ST_MORGUE"})
+    reg = next_candidates(st, orders=[], completed=set(), purpose="regular")
+    assert "ST_MORGUE" not in reg.stations
+    assert next_candidates(st, orders=[], completed={"STEP_MORGUE"}, purpose="morgue").stations == frozenset()
+
+
+def test_tc_morgue_04_not_in_suggestions():
+    from rules.intent import INTENT_SUGGESTIONS
+    assert all(detect_purpose(s) != "morgue" for s in INTENT_SUGGESTIONS)

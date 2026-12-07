@@ -757,3 +757,8 @@
 | TC-HELP-14 | 後台倒數 | 圓盤依剩餘比例顯示；多張共用單一計時器；仍有「剩餘 N 秒」文字 |
 | TC-ID-01 | GET /api/me | 回 user_id |
 | TC-ID-02 | 使用者資訊頁 | 顯示「使用者 ID」與複製按鈕 |
+| TC-MORGUE-01 | 關鍵詞判斷 | 含太平間／遺體／往生 → morgue，且排在最前 |
+| TC-MORGUE-02 | morgue 病人規劃 | 下一站只有太平間；一般病人看不到太平間 |
+| TC-MORGUE-03 | 地圖資料 | 有 N1_MORGUE、E29；layout 折線不穿牆、節點在畫布內(資料夾不存在時略過) |
+| TC-MORGUE-04 | 建議意圖 | need_intent 的建議清單不含太平間 |
+| TC-MORGUE-05 | 輸出欄位說明 | out_of_scope 說明含「院內某個地點」與「candidates」，欄位仍是原 7 欄 |

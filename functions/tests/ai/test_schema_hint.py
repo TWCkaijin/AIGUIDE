@@ -49,3 +49,10 @@ def test_tc_clr_04_next_station_description():
     assert "candidates" in desc and "醫囑" in desc and "空字串" in desc
     assert set(props) == {"next_station_id", "route_node_ids", "explanation", "walk_minutes_estimate",
                           "total_minutes_estimate", "out_of_scope", "suggest_help"}
+
+
+def test_tc_morgue_05_out_of_scope_description():
+    props = PLAN_OUTPUT_SCHEMA["properties"]
+    desc = props["out_of_scope"].get("description", "")
+    assert "院內某個地點" in desc and "candidates" in desc
+    assert len(props) == 7

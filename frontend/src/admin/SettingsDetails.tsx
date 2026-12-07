@@ -11,7 +11,7 @@ const MODE_LABELS: Record<string, string> = { rules: '只用規則程式', agent
 const EFFORT_LABELS: Record<string, string> = { auto: '自動', low: '低', medium: '中', high: '高' }
 const PURPOSE_LABELS: Record<string, string> = {
   regular: '一般門診', military: '兵役體檢', checkup: '健康檢查',
-  vaccine: '疫苗接種', certificate: '申請診斷證明', refill: '慢箋領藥',
+  vaccine: '疫苗接種', certificate: '申請診斷證明', refill: '慢箋領藥', morgue: '太平間',
 }
 
 function conditionLabel(when: string) {

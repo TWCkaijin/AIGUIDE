@@ -74,7 +74,11 @@ PLAN_OUTPUT_SCHEMA: dict = {
         },
         "walk_minutes_estimate": _WALK_MINUTES,
         "total_minutes_estimate": _TOTAL_MINUTES,
-        "out_of_scope": {"type": "boolean"},
+        "out_of_scope": {
+            "type": "boolean",
+            "description": "只有診斷、閒聊等與院內動線完全無關的問題才填 true。詢問院內某個地點(含太平間)，"
+                           "或要前往 candidates 內的站點，一律在範圍內，不得填 true。",
+        },
         "suggest_help": {"type": "boolean"},
     },
     "required": sorted(PLAN_FIELDS),
