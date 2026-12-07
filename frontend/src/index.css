@@ -5142,11 +5142,22 @@ textarea {
 .intent-suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .intent-suggestions .btn-tinted { min-height: 44px; }
 
-.app-restoring { min-height: 100dvh; display: grid; place-items: center; color: var(--label-secondary, #555); }
+.app-restoring { min-height: 100dvh; display: grid; place-items: center; color: var(--text-secondary); }
 
 .direct-route { margin-top: 10px; }
-.direct-route-distance { margin: 6px 0 0; font-size: 0.875rem; color: var(--label-secondary, #555); }
+.direct-route-distance { margin: 6px 0 0; font-size: 0.875rem; color: var(--text-secondary); }
 
 /* D-075：標題列右側「開啟新行程」 */
 .chat-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .new-itinerary-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; white-space: nowrap; }
+
+/* D-076：就醫流程卡片 */
+.guide-flow-list { list-style: none; margin: 0; padding: 0; }
+.guide-flow-summary { display: block; margin-top: 2px; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.45; }
+.guide-flow-timeline { list-style: none; margin: 0; padding: 4px 16px 16px; display: grid; gap: 14px; }
+.guide-flow-stage { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; }
+.guide-flow-body { display: grid; gap: 6px; }
+.guide-flow-stage-title { margin: 2px 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.guide-flow-step { margin: 0; display: flex; flex-direction: column; gap: 1px; }
+.guide-flow-conditional { margin-top: 2px; padding: 8px 10px; border-radius: 10px; background: var(--bg-grouped); display: grid; gap: 6px; }
+.guide-flow-cond-title { margin: 0; font-size: 0.8125rem; font-weight: 600; }

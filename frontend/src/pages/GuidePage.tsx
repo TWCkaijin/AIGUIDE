@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../AppContext'
 import { Icon } from '../components/Icon'
 import { SkeletonCard } from '../components/ui'
+import { buildFlows } from '../guideFlows'
 
 export function GuidePage() {
   const { staticData: d } = useApp()
@@ -22,6 +23,8 @@ export function GuidePage() {
   const nodeOf = (id: string) => d.nodes.find((n) => n.id === id)
   const nodeName = (id: string) => nodeOf(id)?.name ?? id
   const floorName = (floorId?: string) => (floorId ? d.floors.find((f) => f.id === floorId)?.name ?? floorId : '未標示')
+
+  const flows = buildFlows(d.steps) // D-076
 
   // 依樓層分組站點（由 staticData.floors 與 staticData.nodes 動態對應，不寫死醫院資料）
   const stationGroups = (() => {
@@ -95,47 +98,64 @@ export function GuidePage() {
       </section>
 
       <section className="guide-section">
-        <h2 className="section-header">流程步驟</h2>
-        <div className="grouped-card guide-flat-group">
-          <ol aria-label="流程步驟" className="grouped-list guide-card-grid">
-            {d.steps.map((s, idx) => {
-              const key = `step-${s.id}`
-              const open = Boolean(expanded[key])
-              const reqNames = s.requires.map((r) => d.steps.find((x) => x.id === r)?.name ?? r)
-              const stNode = nodeOf(stationOf(s.station)?.node_id ?? '')
-              return (
-                <li key={s.id} className="disclosure-row">
-                  <button
-                    type="button"
-                    className="disclosure-trigger"
-                    aria-expanded={open}
-                    onClick={() => toggle(key)}
-                  >
-                    <span className="disclosure-main">
-                      <span className="guide-step-num" aria-hidden="true">
-                        {idx + 1}
-                      </span>
-                      <span className="guide-item-copy">
-                        <span className="guide-item-title">
-                          {s.name}（{stationName(s.station)}）
-                          {reqNames.length > 0 && `，需先完成：${reqNames.join('、')}`}
-                        </span>
-                        <span className="guide-floor-meta">{floorName(stNode?.floor)}</span>
-                      </span>
+        <h2 className="section-header">就醫流程</h2>
+        <ul aria-label="就醫流程" className="grouped-card guide-flat-group grouped-list guide-flow-list">
+          {flows.map((f) => {
+            const key = `flow-${f.purpose}`
+            const open = Boolean(expanded[key])
+            return (
+              <li key={f.purpose} className="disclosure-row">
+                <button type="button" className="disclosure-trigger" aria-expanded={open} onClick={() => toggle(key)}>
+                  <span className="disclosure-main">
+                    <span className="guide-row-icon" aria-hidden="true">
+                      <Icon name="navigation" size={18} />
                     </span>
-                    <Icon name="chevronRight" size={18} className="disclosure-chevron" />
-                  </button>
-                  {open && (
-                    <div className="disclosure-panel">
-                      對應站點：{stationName(s.station)}（{floorName(stNode?.floor)}）
-                      {reqNames.length > 0 ? `・前置步驟：${reqNames.join('、')}` : '・無前置步驟'}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        </div>
+                    <span className="guide-item-copy">
+                      <span className="guide-item-title">{f.label}</span>
+                      <span className="guide-flow-summary">{f.summary.join(' → ')}</span>
+                    </span>
+                  </span>
+                  <Icon name="chevronRight" size={18} className="disclosure-chevron" />
+                </button>
+                {open && (
+                  <ol aria-label={`${f.label}流程`} className="guide-flow-timeline">
+                    {f.stages.map((sg, i) => (
+                      <li key={i} className="guide-flow-stage">
+                        <span className="guide-step-num" aria-hidden="true">{i + 1}</span>
+                        <div className="guide-flow-body">
+                          <p className="guide-flow-stage-title">
+                            第 {i + 1} 站{sg.anyOrder && <span className="pill">以下順序不限</span>}
+                          </p>
+                          {sg.main.map((st) => (
+                            <p key={st.id} className="guide-flow-step">
+                              <strong>{st.name}</strong>
+                              <span className="guide-floor-meta">
+                                {stationName(st.station)}・{floorName(nodeOf(stationOf(st.station)?.node_id ?? '')?.floor)}
+                              </span>
+                            </p>
+                          ))}
+                          {sg.conditional.length > 0 && (
+                            <div className="guide-flow-conditional">
+                              <p className="guide-flow-cond-title">有醫囑時才需要{sg.conditional.length > 1 ? '(順序不限)' : ''}</p>
+                              {sg.conditional.map((st) => (
+                                <p key={st.id} className="guide-flow-step">
+                                  <span>{st.name}</span>
+                                  <span className="guide-floor-meta">
+                                    {stationName(st.station)}・{floorName(nodeOf(stationOf(st.station)?.node_id ?? '')?.floor)}
+                                  </span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       </section>
 
       <div className="guide-dual-sections">
