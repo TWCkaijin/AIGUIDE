@@ -5141,3 +5141,8 @@ textarea {
 /* D-069：建議意圖按鈕 */
 .intent-suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
 .intent-suggestions .btn-tinted { min-height: 44px; }
+
+.app-restoring { min-height: 100dvh; display: grid; place-items: center; color: var(--label-secondary, #555); }
+
+.direct-route { margin-top: 10px; }
+.direct-route-distance { margin: 6px 0 0; font-size: 0.875rem; color: var(--label-secondary, #555); }

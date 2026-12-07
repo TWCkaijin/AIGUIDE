@@ -16,10 +16,12 @@ interface Bubble {
   suggestions?: string[]
   aiQuestion?: boolean
   confirm?: boolean // D-058：抵達確認卡，等使用者按「確認已完成」或「還沒」
+  help?: boolean // D-072：身體不適，顯示「我需要求助」
+  route?: { ids: string[]; distance: number } // D-073：直接前往某地點的路線
 }
 
 // 這些回覆顯示為對話訊息，保留目前的規劃卡片。
-const SIDE_STATUSES = ['queue_answer', 'arrival_confirm', 'need_intent', 'need_clarification']
+const SIDE_STATUSES = ['queue_answer', 'arrival_confirm', 'need_intent', 'need_clarification', 'need_help', 'direct_route']
 
 // D-049：介面示範用範例問題(不含病人個資、診斷、醫囑代碼)
 const EXAMPLE_PROMPTS = [
@@ -54,6 +56,9 @@ export function ChatPage() {
           {
             id: prev.length + 1, role: 'note', text: result.message ?? '', afterPlan: true,
             confirm: result.status === 'arrival_confirm', aiQuestion: result.status === 'need_clarification',
+            help: result.status === 'need_help',
+            route: result.status === 'direct_route' && result.route_node_ids?.length
+              ? { ids: result.route_node_ids, distance: result.distance_m ?? 0 } : undefined,
             suggestions: ['need_intent', 'need_clarification'].includes(result.status) ? result.suggestions ?? [] : undefined,
           },
         ])
@@ -110,6 +115,27 @@ export function ChatPage() {
                   {m.aiQuestion && <span className="badge">AI 說明</span>}
                   <p>{m.text}</p>
                 </div>
+                {m.help && <HelpButton />}
+                {m.route && (
+                  <div className="direct-route">
+                    <ol aria-label="前往路線" className="route-timeline">
+                      {m.route.ids.map((id, i) => {
+                        const isEnd = i === m.route!.ids.length - 1
+                        return (
+                          <li key={`${id}-${i}`} className="route-step">
+                            <span className={`route-dot ${isEnd ? 'route-dot-end' : i === 0 ? 'route-dot-start' : ''}`} aria-hidden="true">
+                              {isEnd && <Icon name="mapPin" size={12} />}
+                            </span>
+                            <div className="route-step-content">
+                              <span className="route-step-name">{staticData?.nodes.find((n) => n.id === id)?.name ?? id}</span>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                    {m.route.distance > 0 && <p className="direct-route-distance">約 {m.route.distance} 公尺</p>}
+                  </div>
+                )}
                 {m.suggestions && (
                   <div className="intent-suggestions" role="group" aria-label="建議意圖">
                     {m.suggestions.map((sg) => (

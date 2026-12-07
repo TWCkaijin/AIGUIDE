@@ -149,8 +149,9 @@ function Panel({ tab }: { tab: string }) {
 
 /** 單一後台：只渲染後端回傳的分頁(FR-26、AC-26.1)。 */
 export function AdminApp() {
-  const { session, logout } = useApp()
+  const { session, logout, ready } = useApp()
   const [selected, setSelected] = useState<string | null>(null)
+  if (!ready) return <div role="status" className="app-restoring"><p>載入中…</p></div>
   if (session?.kind !== 'staff') return <AdminLogin />
   const current = selected && session.tabs.includes(selected) ? selected : session.tabs[0]
   const roleLabel = ROLE_LABELS[session.role] ?? session.role

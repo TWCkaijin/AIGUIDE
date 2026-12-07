@@ -17,6 +17,8 @@ from uuid import uuid4
 from flask import Flask, g, jsonify, request
 
 from ai.agent_checker import make_agent_checker
+from rules.distress import DISTRESS_TEXT, is_distress
+from rules.go_to import direct_route, find_destination
 from ai.claude_client import AiPlanResponse, AiUnavailable, ClaudePlannerClient, default_sdk
 from rules import auth_mock
 from rules.candidates import next_candidates
@@ -513,8 +515,44 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         if not isinstance(text, str) or not text.strip():
             raise EmptyTodayText()
 
+    def direct_answer(s, visit, text):
+        """D-073：「我想去 XXX」直接指引，不呼叫 AI、不改就醫進度。沒有命中回 None。"""
+        static = s.versions.static()
+        found = find_destination(static, text)
+        if found is None:
+            return None
+        dest, name = found
+        steps = {st.id: st for st in static.require_steps()}
+        start = (request.get_json(silent=True) or {}).get("start_node")
+        if start is None and visit.log:
+            last = max(visit.log, key=lambda x: x[1])[0]
+            start = static.station_nodes.get(steps[last].station) if last in steps else None
+        if start is None and visit.route_node_ids:
+            start = visit.route_node_ids[0]
+        if start is None and DEFAULT_START_NODE in static.node_names:
+            start = DEFAULT_START_NODE
+        if start not in static.node_names:
+            return None
+        need = build_llm_patient({**s.patients[visit.patient_id], "orders": list(visit.orders)})["accessibility_need"]
+        r = direct_route(static, start, dest, accessibility_need=need)
+        dest_info = {"id": dest, "name": name}
+        if r.same_place:
+            return jsonify(status="direct_route", destination=dest_info, route_node_ids=list(r.route),
+                           distance_m=0, message=f"您已經在{name}。")
+        if not r.reachable:
+            return jsonify(status="direct_route", destination=dest_info, route_node_ids=[], distance_m=0,
+                           message=f"目前找不到前往{name}的路線，請洽服務台協助。")
+        return jsonify(status="direct_route", destination=dest_info, route_node_ids=list(r.route),
+                       distance_m=r.distance_m, message=f"請從{static.node_names[start]}出發，前往{name}。")
+
     def plan_from_text(vid, visit, text, *, from_patient):
         text = text.strip()
+        if from_patient and is_distress(text):  # D-072
+            return jsonify(status="need_help", message=DISTRESS_TEXT)
+        if from_patient and not visit.clarifying:
+            direct = direct_answer(state(), visit, text)
+            if direct is not None:
+                return direct
         if not visit.clarifying:
             if from_patient:
                 side = side_answer(state(), visit, text)

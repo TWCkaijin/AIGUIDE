@@ -762,3 +762,13 @@
 | TC-MORGUE-03 | 地圖資料 | 有 N1_MORGUE、E29；layout 折線不穿牆、節點在畫布內(資料夾不存在時略過) |
 | TC-MORGUE-04 | 建議意圖 | need_intent 的建議清單不含太平間 |
 | TC-MORGUE-05 | 輸出欄位說明 | out_of_scope 說明含「院內某個地點」與「candidates」，欄位仍是原 7 欄 |
+| TC-DIS-01 | 不適關鍵詞 | 跌倒／不舒服／胸痛等命中；一般事務不命中 |
+| TC-DIS-02 | POST plan 說「我跌倒了」 | 回 need_help 與固定文字；不呼叫 AI、不改今日事務與行程；反問中也命中 |
+| TC-DIS-03 | 對話畫面 | need_help 顯示訊息與「我需要求助」按鈕，按下送出通報 |
+| TC-GO-01 | 地點比對 | 「我想去藥局」命中；「我想去藥局領藥」「我要看診」不命中；取最長名稱 |
+| TC-GO-02 | POST plan 說「我想去藥局」 | 回 direct_route、destination、route、distance_m；不呼叫 AI；今日行程與進度不變 |
+| TC-GO-03 | 有無障礙需求 | 路線只走無障礙路段；無路時回洽服務台文字；起訖相同回「已經在」 |
+| TC-GO-04 | 對話畫面 | direct_route 顯示路線時間軸與公尺數，沒有「我已抵達」按鈕 |
+| TC-SESS-01 | 登入後重新整理 | 還原登入，停在原網址；還原中不顯示登入頁 |
+| TC-SESS-02 | 後台登入後重新整理 | 還原角色與可見分頁 |
+| TC-SESS-03 | 登出 | 清除 sessionStorage 並登出 Firebase；憑證還原失敗視為未登入 |

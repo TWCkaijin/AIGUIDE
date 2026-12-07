@@ -37,6 +37,9 @@ export interface PlanResult {
   fallback?: Fallback
   /** need_intent 與 need_clarification 的建議意圖，點選等同輸入該句 */
   suggestions?: string[]
+  /** direct_route(D-073)：目的地與路段長度加總 */
+  destination?: { id: string; name: string }
+  distance_m?: number
 }
 
 /** 地圖示意座標、牆壁與走廊折線(D-050)；只是畫面用資料，沒有時前端退回演算法示意圖。 */

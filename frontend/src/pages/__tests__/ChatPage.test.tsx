@@ -205,3 +205,35 @@ describe('自行輸入目的(D-070)', () => {
     await vi.waitFor(() => expect(plan).toHaveBeenCalledExactlyOnceWith('VISIT-MOCK-TEST01', suggestion))
   })
 })
+
+describe('不適與直接前往(D-072、D-073)', () => {
+  it('TC-DIS-03 need_help 顯示訊息與「我需要求助」按鈕，按下送出通報', async () => {
+    const plan = vi.fn().mockResolvedValue({ status: 'need_help', message: '請先停下來，留在安全的地方。' })
+    const { api } = renderWithApp(<ChatPage />, { api: makeApi({ plan }) })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('今日事務'), '我跌倒了{Enter}')
+    const note = await screen.findByText('請先停下來，留在安全的地方。', { selector: '.bubble p' })
+    const bubble = note.closest('.bubble') as HTMLElement
+    await user.click(within(bubble).getByRole('button', { name: '我需要求助' }))
+    await vi.waitFor(() => expect(api.help).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('next-station')).toBeNull()
+  })
+
+  it('TC-GO-04 direct_route 顯示路線與公尺數，沒有「我已抵達」，保留原規劃', async () => {
+    const plan = vi.fn().mockResolvedValue({
+      status: 'direct_route', message: '請從測試掛號櫃檯出發，前往測試抽血站。',
+      destination: { id: 'N2_BLOOD_DRAW', name: '測試抽血站' },
+      route_node_ids: ['N1_REGISTRATION', 'N1_LOBBY', 'N2_BLOOD_DRAW'], distance_m: 42,
+    })
+    renderWithApp(<ChatPage />, { api: makeApi({ plan }), plan: PUBLISHED })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('今日事務'), '我想去抽血站{Enter}')
+    expect(await screen.findByText('請從測試掛號櫃檯出發，前往測試抽血站。', { selector: '.bubble p' })).toBeInTheDocument()
+    const route = screen.getByRole('list', { name: '前往路線' })
+    expect(route).toHaveTextContent('測試掛號櫃檯')
+    expect(route).toHaveTextContent('測試一樓大廳')
+    expect(screen.getByText('約 42 公尺')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '我已抵達，完成這一站' })).toHaveLength(1) // 只有原規劃的那顆
+    expect(screen.getByTestId('next-station')).toBeInTheDocument()
+  })
+})

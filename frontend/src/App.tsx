@@ -9,8 +9,17 @@ import { LoginPage } from './pages/LoginPage'
 import { MapPage } from './pages/MapPage'
 import { ProfilePage } from './pages/ProfilePage'
 
+function RestoringScreen() {
+  return (
+    <div role="status" className="app-restoring">
+      <p>載入中…</p>
+    </div>
+  )
+}
+
 function RequirePatient() {
-  const { session } = useApp()
+  const { session, ready } = useApp()
+  if (!ready) return <RestoringScreen />
   return session?.kind === 'patient' ? <Outlet /> : <Navigate to="/login" replace />
 }
 
