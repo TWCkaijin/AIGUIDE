@@ -61,7 +61,7 @@ describe('登入狀態保存(D-074)', () => {
     const restoreToken = vi.fn().mockResolvedValue(null)
     function Login() {
       const { loginPatient, ready, session } = useApp()
-      return ready && !session ? <button onClick={() => loginPatient('MOCK-TEST01', '000000')}>登入</button> : null
+      return ready && !session ? <button onClick={() => loginPatient('MOCK-TEST01', 'test-code')}>登入</button> : null
     }
     render(
       <AppProvider api={makeApi()} exchangeToken={vi.fn().mockResolvedValue('id-token')} restoreToken={restoreToken} signOut={signOut}>
