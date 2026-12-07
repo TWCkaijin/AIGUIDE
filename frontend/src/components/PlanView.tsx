@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useApp } from '../AppContext'
 import { withMinutes } from '../format'
 import type { PlanResult } from '../types'
+import { FloorPlan } from './FloorPlan'
 import { Icon } from './Icon'
 import { EmptyState, SkeletonCard } from './ui'
 
@@ -65,12 +67,49 @@ function RouteList({ ids }: { ids: string[] }) {
   )
 }
 
-export function PlanView({ plan, arrivalAction }: { plan: PlanResult; arrivalAction?: ReactNode }) {
+// D-077：下一站卡片的路線地圖；路線經過的樓層各一張示意平面圖，依路線順序排列
+function RouteMap({ ids }: { ids: string[] }) {
+  const { staticData } = useApp()
+  if (!staticData) return null
+  const floorIds: string[] = []
+  for (const id of ids) {
+    const floor = staticData.nodes.find((n) => n.id === id)?.floor
+    if (floor && !floorIds.includes(floor)) floorIds.push(floor)
+  }
+  return (
+    <section className="plan-route-map" aria-label="路線地圖">
+      <p className="plan-side-title" aria-hidden="true">路線地圖</p>
+      {floorIds.map((fid) => (
+        <figure key={fid} className="floor-card floor-plan-card">
+          <figcaption className="floor-plan-caption">
+            <span>{staticData.floors.find((f) => f.id === fid)?.name ?? fid}平面圖</span>
+            <span className="pill pill-neutral">示意圖，非實際比例</span>
+          </figcaption>
+          <FloorPlan
+            data={staticData}
+            floorId={fid}
+            currentNodeId={ids[0]}
+            destNodeId={ids[ids.length - 1]}
+            routeNodeIds={ids}
+          />
+        </figure>
+      ))}
+      <Link to="/map" className="btn-tinted plan-route-map-link">
+        <Icon name="map" size={16} />
+        <span>在醫院地圖開啟</span>
+      </Link>
+    </section>
+  )
+}
+
+export function PlanView({ plan, arrivalAction, showMap = false }: { plan: PlanResult; arrivalAction?: ReactNode; showMap?: boolean }) {
   if (plan.status === 'published' && plan.next_station) {
     const hasTiming = Boolean(plan.walk_estimate || plan.queue || plan.total_estimate)
+    const routeIds = plan.route_node_ids ?? []
+    const hasMap = showMap && routeIds.length >= 2
     const isEmptyText = (t: string) => t.startsWith('暫無')
     return (
-      <section className="plan-card plan-card-published" aria-label="規劃結果">
+      <section className={`plan-card plan-card-published${hasMap ? ' plan-card-has-map' : ''}`} aria-label="規劃結果">
         <div className="plan-main">
           <div className="plan-hero">
             <p className="plan-hero-kicker">
@@ -103,10 +142,11 @@ export function PlanView({ plan, arrivalAction }: { plan: PlanResult; arrivalAct
           )}
         </div>
 
-        {hasTiming && (
+        {(hasMap || hasTiming) && (
           <div className="plan-side">
-            <p className="plan-side-title">時間與叫號資訊</p>
-            <dl className="grouped-dl timing-dl">
+            {hasMap && <RouteMap ids={routeIds} />}
+            {hasTiming && <p className="plan-side-title">時間與叫號資訊</p>}
+            {hasTiming && <dl className="grouped-dl timing-dl">
               {plan.walk_estimate && (
                 <div data-empty={isEmptyText(plan.walk_estimate.text) ? 'true' : undefined}>
                   <dt>
@@ -155,7 +195,7 @@ export function PlanView({ plan, arrivalAction }: { plan: PlanResult; arrivalAct
                   </dd>
                 </div>
               )}
-            </dl>
+            </dl>}
           </div>
         )}
       </section>

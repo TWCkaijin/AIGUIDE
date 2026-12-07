@@ -274,6 +274,7 @@ export function ChatPage() {
         {plan && plan.status !== 'all_done' && (
           <PlanView
             plan={plan}
+            showMap
             arrivalAction={
               plan.status === 'published' ? (
                 <div className="arrival-bar stagger-card">

@@ -54,6 +54,7 @@ describe('代填今日事務', () => {
     expect(await screen.findByText(/測試病人/)).toBeInTheDocument()
     expect(proxyPlan.mock.calls[0].slice(0, 2)).toEqual(['VISIT-MOCK-ABC123', '看診後領藥'])
     expect(await screen.findByTestId('next-station')).toHaveTextContent('測試抽血站')
+    expect(screen.queryByRole('region', { name: '路線地圖' })).toBeNull() // TC-CHATMAP-02
   })
 
   it('需要起點時，服務台選擇起點後重送', async () => {

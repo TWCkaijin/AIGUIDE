@@ -5161,3 +5161,20 @@ textarea {
 .guide-flow-step { margin: 0; display: flex; flex-direction: column; gap: 1px; }
 .guide-flow-conditional { margin-top: 2px; padding: 8px 10px; border-radius: 10px; background: var(--bg-grouped); display: grid; gap: 6px; }
 .guide-flow-cond-title { margin: 0; font-size: 0.8125rem; font-weight: 600; }
+
+/* D-077：下一站卡片的路線地圖；<1024px 放在路線清單之後、時間資訊之前 */
+.plan-route-map { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.plan-card-published > .plan-side > .plan-route-map { order: 2; }
+.plan-route-map .floor-plan-card { margin: 0; }
+.plan-route-map-link {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 14px; align-self: flex-start; text-decoration: none;
+  border-radius: var(--radius-btn); font-size: 1rem; font-weight: 600;
+}
+@media (min-width: 1024px) {
+  /* 桌面：左欄下一站與說明，右欄地圖＋時間資訊，兩欄等寬 */
+  .plan-card-published.plan-card-has-map {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .plan-card-published > .plan-side > .plan-route-map { order: 0; }
+}

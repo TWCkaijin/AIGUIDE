@@ -6,6 +6,7 @@ import { ChatPage } from '../ChatPage'
 import { PLACEHOLDERS } from '../../placeholders'
 import { FALLBACK, PUBLISHED } from '../../test/fixtures'
 import { makeApi, renderWithApp } from '../../test/render'
+import type { PlanResult } from '../../types'
 
 describe('AI 對話頁', () => {
   it('TC-UI-07 空白或只有空格：不送出', async () => {
@@ -257,5 +258,28 @@ describe('開啟新行程(D-075)', () => {
     expect(screen.queryByTestId('next-station')).toBeNull()
     expect(screen.queryByText('請告訴我您今天來做什麼。')).toBeNull()
     confirm.mockRestore()
+  })
+})
+
+describe('下一站卡片路線地圖(D-077)', () => {
+  it('TC-CHATMAP-01 已發布規劃：依路線順序顯示經過樓層的平面圖與地圖頁連結', async () => {
+    renderWithApp(<ChatPage />, { plan: PUBLISHED as PlanResult })
+    const map = await screen.findByRole('region', { name: '路線地圖' })
+    const captions = within(map).getAllByText(/平面圖$/)
+    expect(captions.map((c) => c.textContent)).toEqual(['一樓平面圖', '二樓平面圖'])
+    expect(within(map).getAllByRole('img')).toHaveLength(2)
+    expect(within(map).getByRole('link', { name: /在醫院地圖開啟/ })).toHaveAttribute('href', '/map')
+  })
+
+  it('TC-CHATMAP-02 服務台備援不顯示路線地圖', async () => {
+    renderWithApp(<ChatPage />, { plan: FALLBACK as PlanResult })
+    expect(await screen.findByText('這個問題請向服務台詢問。')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '路線地圖' })).toBeNull()
+  })
+
+  it('TC-CHATMAP-02 沒有路線時不顯示路線地圖', async () => {
+    renderWithApp(<ChatPage />, { plan: { ...PUBLISHED, route_node_ids: [] } as PlanResult })
+    expect(await screen.findByTestId('next-station')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '路線地圖' })).toBeNull()
   })
 })
