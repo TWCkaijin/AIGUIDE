@@ -115,13 +115,18 @@ class _State:
         vid = self.visit_id(mock_id)
         self.sync_visit(vid)
         if vid not in self.visits:
-            exams = (self.raw.get("exams") or {}).get("exam_items", [])
-            self.visits[vid] = Visit(patient_id=mock_id, user_id=mock_id,
-                                     orders=self.patients[mock_id]["orders"],
-                                     registered_exams=[x["id"] for x in exams])
-            self.visits[vid].queue_numbers = self.queue.roll(random.Random())  # D-057
-            self.mirror_visit(vid)
+            self.new_visit(vid, mock_id)
         return vid, self.visits[vid]
+
+    def new_visit(self, vid: str, mock_id: str) -> Visit:
+        """建立全新的就醫狀態並寫入 Firestore(覆蓋同編號的舊狀態，D-075)。"""
+        exams = (self.raw.get("exams") or {}).get("exam_items", [])
+        self.visits[vid] = Visit(patient_id=mock_id, user_id=mock_id,
+                                 orders=self.patients[mock_id]["orders"],
+                                 registered_exams=[x["id"] for x in exams])
+        self.visits[vid].queue_numbers = self.queue.roll(random.Random())  # D-057
+        self.mirror_visit(vid)
+        return self.visits[vid]
 
     def mirror_visit(self, vid: str) -> None:
         v = self.visits[vid]
@@ -404,7 +409,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                        "edges": [[e.a, e.b, e.length_m, e.accessible, e.open] for e in static.edges]})
         ctx = GuardContext(candidates=cands.stations, current_node=start_node,
                            station_nodes=static.station_nodes, node_names=static.node_names,
-                           forbidden_strings=tuple(s.patients))
+                           forbidden_strings=tuple(s.patients), allow_clarify=purpose == "regular")
         fallback = make_desk_fallback(static, start_node, accessibility_need=need)
         rule_checker = make_rule_checker(static, patient_orders=visit.orders, completed=visit.completed,
                                          current_node=start_node, accessibility_need=need, purpose=purpose)
@@ -420,14 +425,18 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         body: dict = {"status": result.status, "plan_id": plan_id}
         if result.status == "need_clarification":
             visit.clarifying = True
+            visit.last_question = result.output["explanation"]
             s.mirror_visit(vid)
-            return jsonify(**body, message=result.output["explanation"], suggestions=list(INTENT_SUGGESTIONS))
+            said = set((visit.today_text or "").split("\n"))
+            return jsonify(**body, message=result.output["explanation"],
+                           suggestions=[x for x in INTENT_SUGGESTIONS if x not in said])  # D-075
         s.store.set("guide_sessions", f"GS-{vid}", {
             "session_id": f"GS-{vid}", "visit_id": vid, "user_id": visit.user_id, "current_node": start_node,
             "data_version": combo.data_version, "settings_version": combo.settings_version})
         if result.status == "published":
             visit.confirmed = True  # D-049
             visit.clarifying = False
+            visit.last_question = None
             visit.purpose = purpose
             out = result.output
             walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
@@ -545,6 +554,17 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         return jsonify(status="direct_route", destination=dest_info, route_node_ids=list(r.route),
                        distance_m=r.distance_m, message=f"請從{static.node_names[start]}出發，前往{name}。")
 
+    def merge_followup(visit, text):
+        """D-075：反問後附上 AI 剛問的問題；與前面相同的句子不重複疊加。"""
+        lines = visit.today_text.split("\n")
+        if visit.clarifying and visit.last_question:
+            q = f"（AI 剛才問：{visit.last_question}）"
+            if q not in lines:
+                lines.append(q)
+        if text not in lines:
+            lines.append(text)
+        return "\n".join(lines)
+
     def plan_from_text(vid, visit, text, *, from_patient):
         text = text.strip()
         if from_patient and is_distress(text):  # D-072
@@ -562,7 +582,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
                 return jsonify(status="need_intent", message=INTENT_PROMPT, suggestions=list(INTENT_SUGGESTIONS))
         supplement = from_patient and visit.confirmed and text != visit.today_text  # D-059
         if visit.today_text and (visit.clarifying or supplement):
-            text = f"{visit.today_text}\n{text}"
+            text = merge_followup(visit, text)
         return do_plan(vid, visit, text)
 
     @app.post("/api/visits/<vid>/plan")
@@ -573,6 +593,18 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         check_text(text)
         with visit.lock:
             return plan_from_text(vid, visit, text, from_patient=True)
+
+    @app.post("/api/visits/<vid>/reset")
+    @require("patient")
+    def reset_visit(vid):
+        """D-075：開啟新行程。舊狀態整份封存到 visit_archive，再建立全新的就醫狀態。"""
+        visit = own_visit(vid)
+        s = state()
+        with visit.lock:
+            s.store.set("visit_archive", f"{vid}-{int(time.time() * 1000)}",
+                        {"visit_id": vid, "archived_at": time.time(), **visit.state()})
+            s.new_visit(vid, visit.user_id)
+        return jsonify(ok=True, visit_id=vid)
 
     @app.post("/api/visits/<vid>/complete")
     @require("patient")

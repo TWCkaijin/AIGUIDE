@@ -164,6 +164,27 @@ export function ChatPage() {
     )
   }
 
+  // D-075：開啟新行程；先確認，伺服器封存舊狀態後清空畫面
+  async function startNew() {
+    if (!window.confirm('開啟新行程會清除目前的對話與今日行程，確定嗎？')) return
+    setBusy(true)
+    setError('')
+    try {
+      const { visit_id } = await api.createVisit()
+      await api.resetVisit(visit_id)
+      setMessages([])
+      setPlan(null)
+      setStationId(null)
+      setText('')
+      setLastPrompt('')
+      setHint('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '開啟新行程失敗')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function dismissConfirm() {
     setMessages((prev) => prev.filter((m) => !m.confirm))
   }
@@ -185,7 +206,13 @@ export function ChatPage() {
 
   return (
     <div className="chat-page" data-has-plan={isPublished ? 'true' : 'false'}>
-      <h1 className="large-title">AI 對話</h1>
+      <div className="chat-title-row">
+        <h1 className="large-title">AI 對話</h1>
+        <button type="button" className="btn-tinted new-itinerary-btn" disabled={busy} onClick={startNew}>
+          <Icon name="compose" size={16} />
+          <span>開啟新行程</span>
+        </button>
+      </div>
 
       <div className="chat-stream">
         {!plan && messages.length === 0 && !busy && (

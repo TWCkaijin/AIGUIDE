@@ -61,6 +61,7 @@ PLAN_OUTPUT_SCHEMA: dict = {
                 "只能選輸入 candidates 內的站點 id。有醫囑的檢查若尚未列入 candidates，也要先完成候選步驟。"
                 "若無法確認使用者今天要看哪一科或要做什麼，請填空字串，route_node_ids 填空陣列，"
                 "在 explanation 用一句話詢問要看哪一科、做哪項檢查或辦什麼事，不得提及診斷、病名或建議。"
+                "今日事務已說明要辦的事(例如診斷證明、疫苗、健檢、慢箋、兵役、太平間)時，不要反問，直接選 candidates 內的站點。"
             ),
         },
         "route_node_ids": {"type": "array", "items": {"type": "string"}},

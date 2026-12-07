@@ -772,3 +772,8 @@
 | TC-SESS-01 | 登入後重新整理 | 還原登入，停在原網址；還原中不顯示登入頁 |
 | TC-SESS-02 | 後台登入後重新整理 | 還原角色與可見分頁 |
 | TC-SESS-03 | 登出 | 清除 sessionStorage 並登出 Firebase；憑證還原失敗視為未登入 |
+| TC-NEW-01 | POST /api/visits/<vid>/reset | 舊狀態封存到 visit_archive；新狀態沒有今日事務、進度與規劃；醫囑沿用 |
+| TC-NEW-02 | 對話頁「開啟新行程」 | 確認後呼叫 reset，清空對話與規劃，回到歡迎畫面；取消則不變 |
+| TC-CLR-05 | 目的明確(非 regular)時 AI 反問 | 守門回 must.clarify_not_allowed 並重試；regular 仍可反問 |
+| TC-CLR-06 | 反問後回答 | 送給 AI 的文字含 AI 剛問的問題；相同句子不重複疊加 |
+| TC-CLR-07 | 反問建議 | 不含使用者這次就醫已說過的句子 |

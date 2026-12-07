@@ -195,3 +195,12 @@ def test_tc_clr_01_clarify_is_not_an_error():
     r2 = check_plan_output(_clarify(out_of_scope=True), stop_reason="end_turn", ctx=ctx)
     assert r2.ok and r2.out_of_scope and not r2.clarify
     assert not check_plan_output(_clarify(next_station_id="ST_NOT"), stop_reason="end_turn", ctx=ctx).clarify
+
+
+def test_tc_clr_05_clarify_not_allowed_when_purpose_clear():
+    from rules.output_guard import GuardContext, check_plan_output
+    ctx = GuardContext(candidates=frozenset({"ST_CLINIC"}), current_node="N1_REGISTRATION",
+                       station_nodes={"ST_CLINIC": "N2_CLINIC"}, node_names={"N1_REGISTRATION": "掛號", "N2_CLINIC": "門診"},
+                       allow_clarify=False)
+    r = check_plan_output(_clarify(), stop_reason="end_turn", ctx=ctx)
+    assert not r.ok and not r.clarify and "must.clarify_not_allowed" in r.errors

@@ -5146,3 +5146,7 @@ textarea {
 
 .direct-route { margin-top: 10px; }
 .direct-route-distance { margin: 6px 0 0; font-size: 0.875rem; color: var(--label-secondary, #555); }
+
+/* D-075：標題列右側「開啟新行程」 */
+.chat-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.new-itinerary-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; white-space: nowrap; }

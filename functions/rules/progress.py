@@ -45,6 +45,7 @@ class Visit:
         self.route_data_version: str | None = None
         self.queue_numbers: dict[str, str] = {}  # D-057：本次就醫隨機產生的目前叫號
         self.last_plan: dict | None = None  # D-068：最近一次的規劃結果，供病人端同步(含服務台代填)
+        self.last_question: str | None = None  # D-075：AI 最近一次反問的問題，合併下一句時附上
 
     def state(self) -> dict:
         """D-068：完整狀態，供寫入 Firestore(不含巢狀陣列)。"""
@@ -55,6 +56,7 @@ class Visit:
             "last_station": self.last_station,
             "route_node_ids": list(self.route_node_ids), "route_data_version": self.route_data_version,
             "queue_numbers": dict(self.queue_numbers), "last_plan": self.last_plan,
+            "last_question": self.last_question,
             "timings": [{"from": t["segment"][0], "to": t["segment"][1], "start": t["start"], "end": t["end"]}
                         for t in self.timings],
         }
@@ -71,6 +73,7 @@ class Visit:
         self.route_data_version = d.get("route_data_version")
         self.queue_numbers = dict(d.get("queue_numbers", {}))
         self.last_plan = d.get("last_plan")
+        self.last_question = d.get("last_question")
         self.timings = [{"segment": (t["from"], t["to"]), "start": t["start"], "end": t["end"]}
                         for t in d.get("timings", [])]
 

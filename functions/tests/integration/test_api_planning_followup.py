@@ -46,7 +46,7 @@ def test_tc_clr_03_proxy_followup_after_reload(make_env, mock_ids):
     env.client.application.config["STATE_GETTER"]().visits.clear()
     followup = env.client.post(url, headers=desk, json={"text": "您好，是內科"}).get_json()
     assert followup["status"] == "published"
-    assert seen == ["我今天要看診\n您好，是內科"]
+    assert seen == ["我今天要看診\n（AI 剛才問：您要看哪一科？）\n您好，是內科"]  # D-075
     assert not env.store.get("visits", vid)["clarifying"]
 
 

@@ -25,6 +25,7 @@ export function makeApi(overrides: Partial<Record<keyof Api, unknown>> = {}): Ap
     plan: vi.fn(),
     replan: vi.fn(),
     complete: vi.fn(),
+    resetVisit: vi.fn().mockResolvedValue({ ok: true }),
     currentPlan: vi.fn().mockResolvedValue({ status: 'none' }),
     proxyPlan: vi.fn(),
     help: vi.fn().mockResolvedValue({ alert_id: 'HELP-1' }),

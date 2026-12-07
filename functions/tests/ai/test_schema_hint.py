@@ -56,3 +56,8 @@ def test_tc_morgue_05_out_of_scope_description():
     desc = props["out_of_scope"].get("description", "")
     assert "院內某個地點" in desc and "candidates" in desc
     assert len(props) == 7
+
+
+def test_tc_clr_05_description_no_clarify_when_purpose_clear():
+    desc = PLAN_OUTPUT_SCHEMA["properties"]["next_station_id"]["description"]
+    assert "不要反問" in desc and "診斷證明" in desc

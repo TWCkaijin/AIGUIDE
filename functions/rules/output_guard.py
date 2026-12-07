@@ -35,6 +35,7 @@ class GuardContext:
     station_nodes: Mapping[str, str]          # 站點 id → 樓層圖節點 id
     node_names: Mapping[str, str]             # 樓層圖節點 id → 名稱
     forbidden_strings: tuple[str, ...] = ()   # 白名單以外、不得出現在文字中的病人資料(例如 mock_id)
+    allow_clarify: bool = True                # D-075：規則已判定明確的就醫目的時不可反問
 
 
 @dataclass
@@ -138,5 +139,7 @@ def check_plan_output(raw, *, stop_reason: str, ctx: GuardContext) -> GuardResul
         return GuardResult(ok=True, out_of_scope=True)
 
     clarify = data["next_station_id"] == "" and data["route_node_ids"] == []
+    if clarify and not ctx.allow_clarify:
+        return GuardResult(ok=False, errors=["must.clarify_not_allowed"])
     errors = _check_guidance(data, ctx, clarify=clarify)
     return GuardResult(ok=not errors, errors=errors, clarify=clarify and not errors)
