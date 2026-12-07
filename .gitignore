@@ -51,3 +51,6 @@ dist-admin/
 
 # 帳號與登入資料清單(D-063)
 ACCOUNTS.md
+
+# 期末規格書含組員姓名，不進公開 repo
+deliverables/
