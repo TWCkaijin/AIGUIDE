@@ -1,6 +1,6 @@
 # THIRD_PARTY.md — 第三方元件與授權聲明
 
-本專案前端在改版 v3（見 `decisions.md` D-052、`ui-design.md` 第 11.5 節）以 Apple 質感為主軸，參考 [uiverse.io](https://uiverse.io/) 社群元件設計風格，改寫為本專案自有的 React + TypeScript 元件與語意 CSS 變數（自動適配亮／暗色、`prefers-contrast`、`prefers-reduced-transparency`、`prefers-reduced-motion`）。
+本專案前端在改版 v3（見 `docs/decisions.md` D-052、`docs/ui-design.md` 第 11.5 節）以 Apple 質感為主軸，參考 [uiverse.io](https://uiverse.io/) 社群元件設計風格，改寫為本專案自有的 React + TypeScript 元件與語意 CSS 變數（自動適配亮／暗色、`prefers-contrast`、`prefers-reduced-transparency`、`prefers-reduced-motion`）。
 
 ## 採用／改寫元件清單
 

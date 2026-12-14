@@ -1267,3 +1267,14 @@
   - 醫囑、年齡、性別屬個資(醫囑為特種個資)；部門人員與護理行政也看得到全部病人的通報，超出「分派給各自單位」的最小必要範圍。原型只用模擬資料；正式版須依 D-006 Q-21 由院方法務及個資窗口確認利用目的與可檢視角色後才能沿用。
   - 所有人都能標記已處理，可能有人誤標而讓其他人看不到即時通報；已處理清單與操作紀錄可追查是誰標記的。
   - 員工在其他分頁時不會主動提醒有新通報(維持輪詢 3 秒，只在「求助通報」分頁更新)。
+
+## D-087 規格與開發文件集中到 docs/
+
+- **對應**：tasks.md 40
+- **日期**：2026-12-14
+- **決定**(使用者 2026-12-14)：
+  1. `AI-specification.md`、`AI-specification-v2.md`、`requirements.md`、`design.md`、`decisions.md`、`test-cases.md`、`ui-design.md`、`tasks.md`、`DEVLOG.md` 以 git 改名方式搬到 `docs/`。
+  2. `AI-specification.md` 只改位置、內容一字不動(搬移前後 SHA-1 相同)，仍適用「不得修改」。
+  3. `README.md`、`CLAUDE.md`、`AGENTS.md`、`THIRD_PARTY.md` 留在根目錄；其中提到上述文件的路徑改為 `docs/…`。新增 `docs/README.md` 作為索引。
+  4. `functions/tests/test_prompts_verbatim.py` 讀取原始規格的路徑改為 `docs/AI-specification.md`。
+  5. 程式碼註解與 AI 提示檔(`functions/prompts/`)中只寫檔名的引用不改：提示檔的內容會送給 AI，不為路徑變動而改。

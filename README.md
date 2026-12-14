@@ -6,17 +6,19 @@
 
 | 文件 | 用途 |
 |---|---|
-| `AI-specification.md` | 原始規格(不得修改) |
-| `requirements.md` / `design.md` | 需求與設計 |
-| `decisions.md` | 所有數值、名單、規則的決定(D-xxx) |
-| `test-cases.md` | 274 個測試案例(規則案例 223) |
-| `tasks.md` / `DEVLOG.md` | 任務進度與開發日誌 |
-| `ui-design.md` / `AGENTS.md` | 介面設計規則 |
+| `docs/AI-specification.md` | 原始規格(不得修改) |
+| `docs/AI-specification-v2.md` | 規格補充版：對照現況的差異與新增(原始規格不動) |
+| `docs/requirements.md` / `docs/design.md` | 需求與設計 |
+| `docs/decisions.md` | 所有數值、名單、規則的決定(D-xxx) |
+| `docs/test-cases.md` | 274 個測試案例(規則案例 223) |
+| `docs/tasks.md` / `docs/DEVLOG.md` | 任務進度與開發日誌 |
+| `docs/ui-design.md` / `AGENTS.md` | 介面設計規則 |
 | `CLAUDE.md` | 本專案工作規則 |
 
 ## 目錄
 
 ```
+docs/               規格、需求、設計、決策、測試案例、任務與開發日誌(索引見 docs/README.md)
 functions/          後端(Python 3.12，Flask，部署為 Cloud Function「api」)
   app/  rules/  ai/  prompts/  tests/
 frontend/           前端(Vite + React 19 + TypeScript)
@@ -231,7 +233,7 @@ ANTHROPIC_API_KEY=<你的金鑰> venv/bin/python -m pytest tests/ai/test_planner
 
 - 自動檢查：前端 `pnpm test` 內含 axe-core，涵蓋登入、病人端 5 個畫面、後台 7 個分頁。
 - 人工檢查：鍵盤 Tab 走完每個畫面(焦點外框清楚)、系統開啟「減少動態效果」「提高對比」、瀏覽器放大 200%。
-- 尚未驗證：VoiceOver／NVDA 真實朗讀、真機 Safari、高對比模式外觀(見 `DEVLOG.md`)。
+- 尚未驗證：VoiceOver／NVDA 真實朗讀、真機 Safari、高對比模式外觀(見 `docs/DEVLOG.md`)。
 
 ## 七、常見問題
 
@@ -247,4 +249,4 @@ ANTHROPIC_API_KEY=<你的金鑰> venv/bin/python -m pytest tests/ai/test_planner
 
 ## 八、工作規則(摘要，全文見 `CLAUDE.md`)
 
-先改文件再改程式、先寫測試再寫程式；數值與名單只引用 `decisions.md`；每次結果都要一樣的部分只用規則程式；只用模擬資料；每個任務要在 `tasks.md` 打勾、在 `DEVLOG.md` 記一筆、做一次 commit。
+先改文件再改程式、先寫測試再寫程式；數值與名單只引用 `docs/decisions.md`；每次結果都要一樣的部分只用規則程式；只用模擬資料；每個任務要在 `docs/tasks.md` 打勾、在 `docs/DEVLOG.md` 記一筆、做一次 commit。

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC_LINES = set((ROOT / "AI-specification.md").read_text(encoding="utf-8").split("\n"))
+SPEC_LINES = set((ROOT / "docs" / "AI-specification.md").read_text(encoding="utf-8").split("\n"))  # D-087
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 
 

@@ -574,3 +574,9 @@
 - 測試：後端 512 通過、3 略過(唯一失敗 test_tc_auth_07 只在本機有 .secret.local 時執行)；前端 162 通過(第一次跑有一則版面計時測試偶發失敗，重跑兩次皆通過)；lint 只有既有 2 個警告；兩個建置通過。
 - Firestore 規則測試：安裝 `tests/firestore-rules` 套件(npm ci)後，在獨立埠號的 Emulator(8187，避開本機開發用的 8080)跑 9 則全部通過，含改寫的 TC-FSR-06。注意：`firebase emulators:exec` 會換成內建 Node 20，無法載入 vitest，需指定系統 Node 執行 `node_modules/vitest/vitest.mjs`。
 - 未驗證：瀏覽器未實測(本機 Emulator 仍是舊後端，需重開才生效)。未部署。
+
+## 2026-12-14 規格與開發文件集中到 docs/(D-087)
+- 依使用者選擇，以 `git mv` 把 9 份文件搬到 `docs/`：AI-specification.md、AI-specification-v2.md、requirements.md、design.md、decisions.md、test-cases.md、ui-design.md、tasks.md、DEVLOG.md。原始規格搬移前後 SHA-1 相同(內容未改)。等使用者先存檔進行中的 D-086 修改(含 requirements.md)後才搬。
+- 根目錄 CLAUDE.md、AGENTS.md、README.md、THIRD_PARTY.md 的文件路徑改為 `docs/…`；README 目錄樹加入 docs/；新增 `docs/README.md` 索引。程式碼註解與 AI 提示檔只寫檔名，不改。
+- 搬移後發現 `functions/tests/test_prompts_verbatim.py` 直接讀根目錄的原始規格，路徑改為 `docs/AI-specification.md`(第一次搜尋只找路徑形式的引用而漏掉)。
+- 測試：後端 512 通過(唯一失敗 test_tc_auth_07 同前，只在本機有 .secret.local 時執行)；前端 162 通過、建置通過。
