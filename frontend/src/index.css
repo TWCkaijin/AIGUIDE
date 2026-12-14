@@ -5289,3 +5289,27 @@ textarea {
 @media (min-width: 1024px) and (prefers-reduced-transparency: reduce), (min-width: 1024px) and (prefers-contrast: more) {
   .chat-side[data-more='true'] { -webkit-mask-image: none; mask-image: none; }
 }
+
+/* TC-UI-22b：求助通報「最近已處理」——與上方隔開、區塊標題、有內距的紀錄卡(沒有紅色左邊條) */
+.resolved-help {
+  margin-top: var(--desktop-gap, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.resolved-help > h3 { margin: 0; }
+.resolved-help > p { margin: 0; }
+.resolved-card {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--separator);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+.resolved-card-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem; }
+.resolved-card-who strong { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+.resolved-card p { margin: 0; }
+.resolved-card .caption { font-size: 0.8125rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

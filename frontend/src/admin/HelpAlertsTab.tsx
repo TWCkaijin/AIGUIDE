@@ -169,12 +169,18 @@ export function HelpAlertsTab() {
           ))}
         </ul>
       )}
-      {loaded && !error && <section aria-labelledby="resolved-help-title">
-        <h3 id="resolved-help-title">最近已處理</h3>
-        {resolved.length === 0 ? <p>尚無已處理通報</p> : <ul className="card-list">
-          {resolved.map(a => <li className="review-card" key={a.id}>
-            <strong>{a.name}</strong>{ageSex(a) && <span className="alert-card-meta">{ageSex(a)}</span>}
-            <p>{a.location_text}</p>
+      {loaded && !error && <section className="resolved-help" aria-labelledby="resolved-help-title">
+        <h3 className="headline" id="resolved-help-title">最近已處理</h3>
+        {resolved.length === 0 ? <p className="caption">尚無已處理通報</p> : <ul className="card-list">
+          {resolved.map((a, i) => <li className="resolved-card" key={a.id ?? i}>
+            <div className="resolved-card-who">
+              <strong>{a.name}</strong>
+              {ageSex(a) && <span className="alert-card-meta">{ageSex(a)}</span>}
+            </div>
+            <span className="alert-card-location">
+              <Icon name="mapPin" size={15} />
+              <span>{a.location_text}</span>
+            </span>
             <p className="caption">處理人員 {a.resolved_by} · <time dateTime={a.resolved_at}>
               {new Date(a.resolved_at).toLocaleString('zh-TW')}
             </time></p>

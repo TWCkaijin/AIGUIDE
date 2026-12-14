@@ -580,3 +580,8 @@
 - 根目錄 CLAUDE.md、AGENTS.md、README.md、THIRD_PARTY.md 的文件路徑改為 `docs/…`；README 目錄樹加入 docs/；新增 `docs/README.md` 索引。程式碼註解與 AI 提示檔只寫檔名，不改。
 - 搬移後發現 `functions/tests/test_prompts_verbatim.py` 直接讀根目錄的原始規格，路徑改為 `docs/AI-specification.md`(第一次搜尋只找路徑形式的引用而漏掉)。
 - 測試：後端 512 通過(唯一失敗 test_tc_auth_07 同前，只在本機有 .secret.local 時執行)；前端 162 通過、建置通過。
+
+## 2026-12-14 求助通報「最近已處理」排版
+- 使用者回報後台求助通報頁排版有問題：已處理紀錄的文字貼著卡片邊緣、標題緊貼上方。原因：紀錄卡沿用 `review-card`(本身沒有內距，靠 head／body 子區塊撐開)，區塊與標題也沒有間距。
+- 改為獨立的 `resolved-help` 區塊(上方 24px 間距、區塊標題字級)與 `resolved-card` 紀錄卡(內距 14×16px，與即時通報卡相同但沒有紅色左邊條)；位置前加地點圖示；處理人員與時間改用 13px 次要文字(原 12px 第三層文字對比偏低)。ui-design.md 第 206 行補上規則，新增 TC-UI-22b。
+- 實測(1280×800，服務台帳號，亮／暗色)：區塊上方間距 24px，文字距卡片邊 17／15px，無水平溢出。前端 162 通過，lint 2 個既有警告，後台建置通過。

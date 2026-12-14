@@ -19,6 +19,12 @@ it('TC-ADM-11 處理後從即時清單移至歷史，顯示處理人', async () 
   const history = await screen.findByRole('region', { name: '最近已處理' })
   expect(await within(history).findByText(/員工甲/)).toBeInTheDocument()
   expect(within(history).getByText('測試病人')).toBeInTheDocument()
+  // TC-UI-22b：已處理區塊與紀錄卡的排版結構
+  expect(history.className).toContain('resolved-help')
+  expect(within(history).getByRole('heading', { name: '最近已處理' }).className).toContain('headline')
+  const card = within(history).getByText('測試病人').closest('li') as HTMLElement
+  expect(card.className).toContain('resolved-card')
+  expect(card.querySelector('.resolved-card-who')).not.toBeNull()
   expect(screen.queryByRole('button', { name: /標記已處理/ })).not.toBeInTheDocument()
 })
 
