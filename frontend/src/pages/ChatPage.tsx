@@ -1,9 +1,10 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useApp } from '../AppContext'
 import { HelpButton } from '../components/HelpButton'
 import { Icon } from '../components/Icon'
 import { PlanSide, PlanView } from '../components/PlanView'
 import { StartSelector } from '../components/StartSelector'
+import { loadChat, saveChat } from '../chatHistory'
 import { pickPlaceholder } from '../placeholders'
 import { useMediaQuery } from '../useMediaQuery'
 import { InlineMessage, OrbitLoader } from '../components/ui'
@@ -35,11 +36,13 @@ const EXAMPLE_PROMPTS = [
 ] as const
 
 export function ChatPage() {
-  const { api, plan, setPlan, staticData, setStationId } = useApp()
+  const { api, plan, setPlan, staticData, setStationId, session } = useApp()
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState('')
   const [lastPrompt, setLastPrompt] = useState('')
-  const [messages, setMessages] = useState<Bubble[]>([])
+  const uid = session?.uid
+  const [messages, setMessages] = useState<Bubble[]>(() => loadChat<Bubble>(uid)) // D-080：重新整理後還原
+  useEffect(() => saveChat(uid, messages), [uid, messages])
   const [placeholder, setPlaceholder] = useState(() => pickPlaceholder())
   const [hint, setHint] = useState('')
   const [error, setError] = useState('')

@@ -788,3 +788,6 @@
 | TC-TIME-LB-02 | 缺資料 | 只有等候 20、AI 整趟 5 → 顯示 20；只有步行 3、整趟 2 → 3；兩者都沒有 → 照 AI 值 |
 | TC-TIME-LB-03 | AI 整趟沒有值或 ≤0 | 顯示「暫無估計」，不用下限補 |
 | TC-TIME-LB-04 | API 規劃結果 | 下一站有等候資料且 AI 整趟太短時，`total_estimate.text` 為下限；`total_minutes_estimate` 保留 AI 原值 |
+| TC-CHAT-SAVE-01 | 重新整理 | 送出訊息後重新掛載對話頁，訊息仍在且順序相同 |
+| TC-CHAT-SAVE-02 | 登入／登出 | 登入、登出都清除對話紀錄；不同身分的紀錄不顯示 |
+| TC-CHAT-SAVE-03 | 開啟新行程 | 確認後清除保存的對話紀錄 |

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { setAuthToken } from './api'
 import type { Api, PlanResult, Session, StaticData } from './types'
+import { clearChat } from './chatHistory'
 
 interface AppValue {
   api: Api
@@ -113,6 +114,7 @@ export function AppProvider({ api, exchangeToken, initialSession = null, initial
       const idToken = await exchangeToken(token)
       setAuthToken(idToken)
       const next: Session = { kind: 'patient', idToken, uid: mockId }
+      clearChat() // D-080：重新登入清除舊對話
       writeStored(next)
       setSession(next)
     },
@@ -133,6 +135,7 @@ export function AppProvider({ api, exchangeToken, initialSession = null, initial
 
   const logout = useCallback(() => {
     writeStored(null)
+    clearChat() // D-080
     void signOut?.().catch(() => undefined)
     setAuthToken(null)
     setSession(null)
