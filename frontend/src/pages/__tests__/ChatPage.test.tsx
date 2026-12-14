@@ -265,9 +265,9 @@ describe('下一站卡片路線地圖(D-077)', () => {
   it('TC-CHATMAP-01 已發布規劃：依路線順序顯示經過樓層的平面圖與地圖頁連結', async () => {
     renderWithApp(<ChatPage />, { plan: PUBLISHED as PlanResult })
     const map = await screen.findByRole('region', { name: '路線地圖' })
-    const captions = within(map).getAllByText(/平面圖$/)
-    expect(captions.map((c) => c.textContent)).toEqual(['一樓平面圖', '二樓平面圖'])
-    expect(within(map).getAllByRole('img')).toHaveLength(2)
+    // D-081：一次只顯示一個樓層，依路線順序從一樓開始
+    expect(within(map).getAllByText(/平面圖$/).map((c) => c.textContent)).toEqual(['一樓平面圖'])
+    expect(within(map).getAllByRole('img')).toHaveLength(1)
     expect(within(map).getByRole('link', { name: /在醫院地圖開啟/ })).toHaveAttribute('href', '/map')
   })
 

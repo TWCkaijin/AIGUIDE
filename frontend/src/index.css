@@ -5198,3 +5198,30 @@ textarea {
   .chat-side-inner .plan-route-map { order: 0; margin-bottom: var(--desktop-gap); }
   .chat-side-inner .plan-side-title { display: block; font-size: 1.125rem; font-weight: 700; color: var(--text-primary); margin: 0; }
 }
+
+/* D-081：下一站路線清單縮短——名稱與標示同一行、行距縮小、中間可收合 */
+.route-timeline-compact .route-step { padding-bottom: 0.45rem; }
+.route-timeline-compact .route-step:last-child { padding-bottom: 0; }
+.route-step-inline { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; row-gap: 0.25rem; }
+.route-timeline-compact .pill { font-size: 0.75rem; padding-block: 0.1rem; }
+.route-dot-more { border-style: dashed; background: transparent; }
+.route-toggle-btn {
+  min-height: 44px; display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0 0.6rem; margin-block: -0.6rem; background: transparent; color: var(--accent-text);
+  font-size: 0.9375rem; font-weight: 600; border: 0;
+}
+.route-toggle-btn .icon { transition: transform 0.2s ease; }
+.route-toggle-btn .route-toggle-open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .route-toggle-btn .icon { transition: none; } }
+
+/* D-081：路線地圖單層顯示、左右切換、模擬走動 */
+.route-map-floor-switch { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.route-map-icon-btn {
+  width: 44px; height: 44px; min-height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-btn);
+}
+.route-map-floor-label { flex: 1; text-align: center; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.route-map-walk { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.route-map-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; }
+.route-map-walk .plan-route-map-link { align-self: auto; }
+.route-map-status { margin: 0; font-size: 0.875rem; color: var(--text-secondary); }

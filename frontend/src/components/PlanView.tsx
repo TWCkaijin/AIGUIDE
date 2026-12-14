@@ -1,14 +1,16 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import { withMinutes } from '../format'
 import type { PlanResult } from '../types'
-import { FloorPlan } from './FloorPlan'
 import { Icon } from './Icon'
+import { RouteMap } from './RouteMap'
 import { EmptyState, SkeletonCard } from './ui'
+
+const COLLAPSE_AT = 5 // D-081：5 個以上地點時中間收合
 
 function RouteList({ ids }: { ids: string[] }) {
   const { staticData } = useApp()
+  const [expanded, setExpanded] = useState(false)
   if (!staticData) return <SkeletonCard rows={2} label="路線載入中" />
 
   // 站點、樓層名稱一律由靜態資料依 id 查出(TC-PROP-M4)
@@ -17,93 +19,92 @@ function RouteList({ ids }: { ids: string[] }) {
   const findEdge = (a: string, b: string) =>
     staticData.edges.find((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a))
 
-  return (
-    <ol aria-label="路線" className="route-timeline">
-      {ids.map((id, i) => {
-        const node = findNode(id)
-        const prevNode = i > 0 ? findNode(ids[i - 1]) : undefined
-        const edge = i > 0 ? findEdge(ids[i - 1], id) : undefined
-        const floorChanged = Boolean(node && prevNode && node.floor !== prevNode.floor)
-        const isStart = i === 0
-        const isEnd = i === ids.length - 1
+  const steps = ids.map((id, i) => {
+    const node = findNode(id)
+    const prevNode = i > 0 ? findNode(ids[i - 1]) : undefined
+    const edge = i > 0 ? findEdge(ids[i - 1], id) : undefined
+    return { id, i, node, edge, floorChanged: Boolean(node && prevNode && node.floor !== prevNode.floor) }
+  })
+  type Step = (typeof steps)[number]
 
-        return (
-          <li key={`${id}-${i}`} className="route-step" style={{ '--stagger-i': i } as CSSProperties}>
-            <span
-              className={`route-dot ${isEnd ? 'route-dot-end' : isStart ? 'route-dot-start' : ''}`}
-              aria-hidden="true"
-            >
-              {isEnd && <Icon name="mapPin" size={12} />}
-            </span>
-            <div className="route-step-content">
-              <span className="route-step-name">{node?.name ?? id}</span>
-              {(floorChanged || edge) && (
-                <div className="route-step-tags">
-                  {floorChanged && node && (
-                    <span className="pill pill-accent">
-                      <Icon name="layers" size={12} />
-                      <span>跨樓層（{floorName(node.floor)}）</span>
-                    </span>
-                  )}
-                  {edge && !edge.accessible && (
-                    <span className="pill pill-warning">
-                      <Icon name="accessibility" size={12} />
-                      <span>無法使用輪椅</span>
-                    </span>
-                  )}
-                  {edge && edge.accessible && (
-                    <span className="pill pill-success">
-                      <Icon name="accessibility" size={12} />
-                      <span>無障礙可通行</span>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </li>
-        )
-      })}
+  const tags = (s: Step) => (
+    <>
+      {s.floorChanged && s.node && (
+        <span className="pill pill-accent">
+          <Icon name="layers" size={12} />
+          <span>跨樓層（{floorName(s.node.floor)}）</span>
+        </span>
+      )}
+      {s.edge && !s.edge.accessible && (
+        <span className="pill pill-warning">
+          <Icon name="accessibility" size={12} />
+          <span>無法使用輪椅</span>
+        </span>
+      )}
+      {s.edge && s.edge.accessible && (
+        <span className="pill pill-success">
+          <Icon name="accessibility" size={12} />
+          <span>無障礙可通行</span>
+        </span>
+      )}
+    </>
+  )
+
+  const row = (s: Step) => {
+    const isStart = s.i === 0
+    const isEnd = s.i === ids.length - 1
+    return (
+      <li key={`${s.id}-${s.i}`} className="route-step" style={{ '--stagger-i': s.i } as CSSProperties}>
+        <span className={`route-dot ${isEnd ? 'route-dot-end' : isStart ? 'route-dot-start' : ''}`} aria-hidden="true">
+          {isEnd && <Icon name="mapPin" size={12} />}
+        </span>
+        <div className="route-step-content route-step-inline">
+          <span className="route-step-name">{s.node?.name ?? s.id}</span>
+          {tags(s)}
+        </div>
+      </li>
+    )
+  }
+
+  const collapsible = ids.length >= COLLAPSE_AT
+  const middle = steps.slice(1, -1)
+  const toggle = (
+    <li key="toggle" className="route-step route-step-toggle">
+      <span className="route-dot route-dot-more" aria-hidden="true" />
+      <div className="route-step-content route-step-inline">
+        <button type="button" className="route-toggle-btn" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          <Icon name="chevronDown" size={14} className={expanded ? 'route-toggle-open' : undefined} />
+          <span>{expanded ? '收合中間地點' : `經過 ${middle.length} 個地點`}</span>
+        </button>
+        {!expanded && middle.some((s) => s.floorChanged) && (
+          <span className="pill pill-accent">
+            <Icon name="layers" size={12} />
+            <span>跨樓層</span>
+          </span>
+        )}
+        {!expanded && middle.some((s) => s.edge && !s.edge.accessible) && (
+          <span className="pill pill-warning">
+            <Icon name="accessibility" size={12} />
+            <span>含無法使用輪椅路段</span>
+          </span>
+        )}
+      </div>
+    </li>
+  )
+
+  return (
+    <ol aria-label="路線" className="route-timeline route-timeline-compact">
+      {!collapsible
+        ? steps.map(row)
+        : expanded
+          ? [row(steps[0]), toggle, ...middle.map(row), row(steps[steps.length - 1])]
+          : [row(steps[0]), toggle, row(steps[steps.length - 1])]}
     </ol>
   )
 }
 
-// D-077：下一站卡片的路線地圖；路線經過的樓層各一張示意平面圖，依路線順序排列
-function RouteMap({ ids }: { ids: string[] }) {
-  const { staticData } = useApp()
-  if (!staticData) return null
-  const floorIds: string[] = []
-  for (const id of ids) {
-    const floor = staticData.nodes.find((n) => n.id === id)?.floor
-    if (floor && !floorIds.includes(floor)) floorIds.push(floor)
-  }
-  return (
-    <section className="plan-route-map" aria-label="路線地圖">
-      <p className="plan-side-title" aria-hidden="true">路線地圖</p>
-      {floorIds.map((fid) => (
-        <figure key={fid} className="floor-card floor-plan-card">
-          <figcaption className="floor-plan-caption">
-            <span>{staticData.floors.find((f) => f.id === fid)?.name ?? fid}平面圖</span>
-            <span className="pill pill-neutral">示意圖，非實際比例</span>
-          </figcaption>
-          <FloorPlan
-            data={staticData}
-            floorId={fid}
-            currentNodeId={ids[0]}
-            destNodeId={ids[ids.length - 1]}
-            routeNodeIds={ids}
-          />
-        </figure>
-      ))}
-      <Link to="/map" className="btn-tinted plan-route-map-link">
-        <Icon name="map" size={16} />
-        <span>在醫院地圖開啟</span>
-      </Link>
-    </section>
-  )
-}
-
 /** 規劃的附屬資訊：路線地圖(D-077)＋時間與叫號資訊。手機在卡片內，桌面對話頁放在右側懸浮側欄(D-078)。 */
-export function PlanSide({ plan, showMap = false, className = 'plan-side' }: { plan: PlanResult; showMap?: boolean; className?: string }) {
+export function PlanSide({ plan, showMap = false, className = 'plan-side', onArrive }: { plan: PlanResult; showMap?: boolean; className?: string; onArrive?: () => void }) {
   const hasTiming = Boolean(plan.walk_estimate || plan.queue || plan.total_estimate)
   const routeIds = plan.route_node_ids ?? []
   const hasMap = showMap && routeIds.length >= 2
@@ -111,7 +112,7 @@ export function PlanSide({ plan, showMap = false, className = 'plan-side' }: { p
   if (!hasMap && !hasTiming) return null
   return (
     <div className={className}>
-      {hasMap && <RouteMap ids={routeIds} />}
+      {hasMap && <RouteMap key={routeIds.join('>')} ids={routeIds} onArrive={onArrive} />}
       {hasTiming && <p className="plan-side-title">時間與叫號資訊</p>}
       {hasTiming && <dl className="grouped-dl timing-dl">
         {plan.walk_estimate && (
@@ -172,9 +173,10 @@ interface PlanViewProps {
   arrivalAction?: ReactNode
   showMap?: boolean
   sideOutside?: boolean // D-078：附屬資訊由外層(桌面側欄)顯示，卡片內不重複
+  onArrive?: () => void // D-081：模擬走到終點
 }
 
-export function PlanView({ plan, arrivalAction, showMap = false, sideOutside = false }: PlanViewProps) {
+export function PlanView({ plan, arrivalAction, showMap = false, sideOutside = false, onArrive }: PlanViewProps) {
   if (plan.status === 'published' && plan.next_station) {
     return (
       <section className="plan-card plan-card-published" aria-label="規劃結果">
@@ -210,7 +212,7 @@ export function PlanView({ plan, arrivalAction, showMap = false, sideOutside = f
           )}
         </div>
 
-        {!sideOutside && <PlanSide plan={plan} showMap={showMap} />}
+        {!sideOutside && <PlanSide plan={plan} showMap={showMap} onArrive={onArrive} />}
       </section>
     )
   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useApp } from '../AppContext'
 import { HelpButton } from '../components/HelpButton'
 import { Icon } from '../components/Icon'
@@ -190,6 +190,17 @@ export function ChatPage() {
     }
   }
 
+  // D-081：模擬走到終點，顯示 D-058 的抵達確認卡(已有就不重複)
+  const nextName = plan?.status === 'published' ? plan.next_station?.name : undefined
+  const onArrive = useCallback(() => {
+    if (!nextName) return
+    setMessages((prev) =>
+      prev.some((m) => m.confirm)
+        ? prev
+        : [...prev, { id: prev.length + 1, role: 'note', text: `請確認已完成${nextName}？`, confirm: true, afterPlan: true }],
+    )
+  }, [nextName])
+
   function dismissConfirm() {
     setMessages((prev) => prev.filter((m) => !m.confirm))
   }
@@ -282,6 +293,7 @@ export function ChatPage() {
             plan={plan}
             showMap
             sideOutside={Boolean(sidePanel)}
+            onArrive={onArrive}
             arrivalAction={
               plan.status === 'published' ? (
                 <div className="arrival-bar stagger-card">
@@ -311,7 +323,7 @@ export function ChatPage() {
 
       {sidePanel && (
         <aside className="chat-side" aria-label="路線地圖與時間資訊">
-          <PlanSide plan={plan} showMap className="chat-side-inner" />
+          <PlanSide plan={plan} showMap className="chat-side-inner" onArrive={onArrive} />
         </aside>
       )}
 
