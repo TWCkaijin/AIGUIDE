@@ -72,7 +72,7 @@ def test_tc_aicall_01_request_shape():
     sdk = FakeSdk(reply(good()))
     client_for(sdk).plan(make_input(), timeout_seconds=30, max_tokens=16000)
     kw = sdk.calls[0]
-    assert kw["model"] == MODEL_ID == "claude-haiku-5-5"
+    assert kw["model"] == MODEL_ID == "claude-sonnet-5-5"  # D-084
     assert kw["max_tokens"] == 16000 and kw["timeout"] == 30 and kw["system"] == "SYS"
     fmt = kw["output_config"]["format"]
     assert fmt["type"] == "json_schema" and fmt["schema"] is PLAN_OUTPUT_SCHEMA

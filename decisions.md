@@ -1230,3 +1230,13 @@
   3. 暫停時停在路段中間，繼續時從原處接著走。
   4. 系統開啟「減少動態效果」時不做平順移動，維持每 3 秒跳到下一個地點。
   5. 位置計算由規則程式依地圖座標算出(規則 4)，不交給 AI；模擬位置仍不送伺服器(D-081 第 5 點)。
+
+## D-084 預設模型常數改為 Sonnet；前端改用 pnpm、後端加入 uv 設定
+
+- **對應**：D-001 Q-34、D-056；AC-NFR01.2；tasks.md 37
+- **日期**：2026-12-14
+- **問題**：使用者 2026-12-14 的提交(9b9d4b5)把 `functions/ai/claude_client.py` 的 `MODEL_ID` 從 `claude-haiku-5-5` 改為 `claude-sonnet-5-5`，並把前端套件管理改為 pnpm(刪除 `package-lock.json`、新增 `pnpm-lock.yaml`)、後端新增 uv 設定(`pyproject.toml`、`uv.lock`、`.python-version`)。部署流程仍用 `npm ci`，兩個檢查模型名稱的測試仍寫 Haiku，推送後部署會失敗。
+- **決定**(使用者 2026-12-14 同意一起修正)：
+  1. `MODEL_ID` 改為 `claude-sonnet-5-5`，測試跟著改。這個常數只在**沒有指定模型**時使用。實際規劃與檢查用的是生效設定裡的模型(D-056，後台「模型設定」可選)，預設值仍是 `claude-haiku-5-5`(`rules/versioning.py`)，本條**不改**生效設定與預設值。要讓線上改用 Sonnet，請在後台「模型設定」送簽，或另行決定修改預設值。
+  2. 部署流程前端改用 pnpm(`pnpm install --frozen-lockfile`)；README 的安裝指令同步改為 pnpm。
+  3. 後端部署仍以 `requirements.txt` 安裝，Firebase 執行環境仍是 Python 3.12(`firebase.json`)。`pyproject.toml` 要求 Python ≥3.13、`.python-version` 為 3.13，與部署環境不同，只作為本機 uv 使用；兩份依賴清單若不一致，以 `requirements.txt` 為準。

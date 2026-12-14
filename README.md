@@ -27,7 +27,7 @@ mock_data_draft/    模擬資料草稿(不進版控，見下方「模擬資料�
 
 ## 一、環境需求
 
-- Python 3.12、Node.js(已用 v26 測過)、Firebase CLI(`npm i -g firebase-tools`，已用 15.x 測過)
+- Python 3.12、Node.js(已用 v26 測過)、pnpm 10(`npm i -g pnpm`)、Firebase CLI(`npm i -g firebase-tools`，已用 15.x 測過)
 - Emulator 需要 Java(Firestore Emulator 使用)
 - 不需要 Firebase 雲端帳號：專案代號 `demo-aiguide`，全部在本機 Emulator 跑
 
@@ -39,8 +39,8 @@ cd functions
 python3.12 -m venv venv
 venv/bin/pip install -r requirements-dev.txt
 
-# 前端
-cd ../frontend && npm install
+# 前端(D-084 改用 pnpm)
+cd ../frontend && pnpm install
 
 # Firestore 規則測試
 cd ../tests/firestore-rules && npm install
@@ -78,7 +78,7 @@ python3 scripts/validate_mock_data.py mock_data_draft
 | 要開的東西 | 指令 | 網址 |
 |---|---|---|
 | 後端(Emulator) | `firebase emulators:start --project demo-aiguide --only functions,firestore,auth` | API：http://127.0.0.1:5001 ；Emulator 管理介面：http://127.0.0.1:4000 |
-| 使用者前端(病人端) | `cd frontend && npm run dev` | http://localhost:5173 |
+| 使用者前端(病人端) | `cd frontend && pnpm dev` | http://localhost:5173 |
 | 管理者前端(後台) | 用上面同一個開發伺服器開 `/admin`；或另開一個(見下方) | http://localhost:5173/admin |
 
 ### 1. 後端(終端機 A，一定要先開)
@@ -96,7 +96,7 @@ firebase emulators:start --project demo-aiguide --only functions,firestore,auth
 
 ```bash
 cd frontend
-npm run dev
+pnpm dev
 ```
 
 - 打開 http://localhost:5173 ，用模擬身分登入(見「五、手動測試」)。
@@ -111,7 +111,7 @@ npm run dev
 
 ```bash
 cd frontend
-VITE_APP_MODE=admin npx vite --port 5174 --bypass-lock
+VITE_APP_MODE=admin pnpm exec vite --port 5174 --bypass-lock
 ```
 
 再打開 http://localhost:5174 。`--bypass-lock` 是因為 Vite 不允許同一個專案同時開兩個開發伺服器，不加會出現「Found another Vite dev process」。
@@ -120,8 +120,8 @@ VITE_APP_MODE=admin npx vite --port 5174 --bypass-lock
 
 ```bash
 cd frontend
-npm run build          # 使用者前端 → frontend/dist
-npm run build:admin    # 管理者前端 → frontend/dist-admin
+pnpm build          # 使用者前端 → frontend/dist
+pnpm build:admin    # 管理者前端 → frontend/dist-admin
 ```
 
 推送到 `main` 後，GitHub Actions 會自動建置並部署到 Firebase：使用者端 https://aihealthcare-51126.web.app ，後台 https://aihealthcare-51126-admin.web.app 。
@@ -164,9 +164,9 @@ venv/bin/python -m pytest -k TC_EX_01 -q          # 依名稱挑案例
 
 ```bash
 cd frontend
-npm test            # Vitest + Testing Library + axe-core，預期 57 passed
-npm run build       # TypeScript 型別檢查 + 建置，須無錯誤
-npm run lint        # oxlint，目前有 2 個 warning
+pnpm test           # Vitest + Testing Library + axe-core
+pnpm build          # TypeScript 型別檢查 + 建置，須無錯誤
+pnpm lint           # oxlint，目前有 2 個 warning
 ```
 
 ### 3. 需要 Emulator 的測試
@@ -229,7 +229,7 @@ ANTHROPIC_API_KEY=<你的金鑰> venv/bin/python -m pytest tests/ai/test_planner
 
 ## 六、無障礙與介面檢查
 
-- 自動檢查：前端 `npm test` 內含 axe-core，涵蓋登入、病人端 5 個畫面、後台 7 個分頁。
+- 自動檢查：前端 `pnpm test` 內含 axe-core，涵蓋登入、病人端 5 個畫面、後台 7 個分頁。
 - 人工檢查：鍵盤 Tab 走完每個畫面(焦點外框清楚)、系統開啟「減少動態效果」「提高對比」、瀏覽器放大 200%。
 - 尚未驗證：VoiceOver／NVDA 真實朗讀、真機 Safari、高對比模式外觀(見 `DEVLOG.md`)。
 

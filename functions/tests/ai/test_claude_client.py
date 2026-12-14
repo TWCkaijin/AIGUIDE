@@ -31,9 +31,9 @@ def test_tc_wl_01_request_patient_has_exactly_whitelist_fields():
     assert "MOCK-AAAAAA" not in req["messages"][0]["content"]
 
 
-def test_request_uses_haiku_and_settings():
+def test_request_uses_default_model_and_settings():
     req = build_request(make_input(), PipelineSettings(), system_prompt="SYS")
-    assert req["model"] == MODEL_ID == "claude-haiku-5-5"
+    assert req["model"] == MODEL_ID == "claude-sonnet-5-5"  # D-084
     assert req["max_tokens"] == 16000 and req["timeout"] == 30
     assert req["system"] == "SYS"
 

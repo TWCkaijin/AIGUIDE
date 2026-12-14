@@ -556,3 +556,8 @@
 - 「目前位置」標記改為沿走廊折線平順移動：`mapRoute.pointAlong` 依長度比例取點，`RouteMap` 以畫面更新(requestAnimationFrame)推進比例、計時器仍每 3 秒換段；暫停後從原處接續；跨樓層路段停在電梯／樓梯；減少動態效果時維持跳躍。`FloorPlan` 新增 `walkerPoint` 畫行進中標記。
 - 實測發現並修正：段落結束後若還有一次畫面更新寫入「已走 100%」，下一段會瞬間跳過(x 從 228 直接到 514)。加上段落結束旗標後，每 300 ms 取樣位移穩定 20～27 單位、無跳段。
 - 測試：前端 158 通過(新增 TC-WALK-06 四則)，lint 只有既有 2 個警告，兩個建置通過。未部署。
+
+## 2026-12-14 模型常數與套件管理(D-084)
+- 使用者提交 9b9d4b5 改用 pnpm／uv、`MODEL_ID` 改 Sonnet，推送後部署會失敗(`npm ci` 找不到 package-lock.json；兩個模型名稱測試寫 Haiku)。修正：部署流程改 `pnpm/action-setup` + `pnpm install --frozen-lockfile`；兩個測試改 `claude-sonnet-5-5`；README 安裝與啟動指令改 pnpm。
+- 查證：實際呼叫用的是生效設定的模型(D-056，預設仍 Haiku)，`MODEL_ID` 只在未指定時使用；本次不改預設值，已記入 D-084。`pyproject.toml` 要求 Python ≥3.13，部署仍是 3.12＋requirements.txt。
+- 本機照 CI 步驟：pnpm 嚴格安裝成功(略過 @firebase/util、protobufjs 的安裝腳本，不影響測試與建置)，前端 158 通過、兩個建置通過；後端 508 通過，唯一失敗 test_tc_auth_07 只在本機有 .secret.local 時執行，CI 會略過。
