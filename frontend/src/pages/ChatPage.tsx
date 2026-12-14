@@ -7,6 +7,7 @@ import { StartSelector } from '../components/StartSelector'
 import { loadChat, saveChat } from '../chatHistory'
 import { pickPlaceholder } from '../placeholders'
 import { useMediaQuery } from '../useMediaQuery'
+import { useFitToViewport } from '../useFitToViewport'
 import { InlineMessage, OrbitLoader } from '../components/ui'
 import type { PlanResult } from '../types'
 
@@ -48,6 +49,7 @@ export function ChatPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [nudgeArrival, setNudgeArrival] = useState(false) // D-082：抵達提示後提醒完成按鈕
+  const sideRef = useFitToViewport<HTMLElement>() // D-085
   const wide = useMediaQuery('(min-width: 1024px)') // D-078：桌面改右側懸浮側欄
 
   async function run(action: (vid: string) => Promise<PlanResult>) {
@@ -318,8 +320,8 @@ export function ChatPage() {
       </div>
 
       {sidePanel && (
-        <aside className="chat-side" aria-label="路線地圖與時間資訊">
-          <PlanSide plan={plan} showMap className="chat-side-inner" onArrive={onArrive} />
+        <aside ref={sideRef} className="chat-side" aria-label="路線地圖與時間資訊">
+          <PlanSide plan={plan} showMap className="chat-side-inner" onArrive={onArrive} tiles />
         </aside>
       )}
 

@@ -104,7 +104,7 @@ function RouteList({ ids }: { ids: string[] }) {
 }
 
 /** 規劃的附屬資訊：路線地圖(D-077)＋時間與叫號資訊。手機在卡片內，桌面對話頁放在右側懸浮側欄(D-078)。 */
-export function PlanSide({ plan, showMap = false, className = 'plan-side', onArrive }: { plan: PlanResult; showMap?: boolean; className?: string; onArrive?: () => void }) {
+export function PlanSide({ plan, showMap = false, className = 'plan-side', onArrive, tiles = false }: { plan: PlanResult; showMap?: boolean; className?: string; onArrive?: () => void; tiles?: boolean }) {
   const hasTiming = Boolean(plan.walk_estimate || plan.queue || plan.total_estimate)
   const routeIds = plan.route_node_ids ?? []
   const hasMap = showMap && routeIds.length >= 2
@@ -114,7 +114,7 @@ export function PlanSide({ plan, showMap = false, className = 'plan-side', onArr
     <div className={className}>
       {hasMap && <RouteMap key={routeIds.join('>')} ids={routeIds} onArrive={onArrive} />}
       {hasTiming && <p className="plan-side-title">時間與叫號資訊</p>}
-      {hasTiming && <dl className="grouped-dl timing-dl">
+      {hasTiming && <dl className={`grouped-dl timing-dl${tiles ? ' timing-tiles' : ''}`}>
         {plan.walk_estimate && (
           <div data-empty={isEmptyText(plan.walk_estimate.text) ? 'true' : undefined}>
             <dt>

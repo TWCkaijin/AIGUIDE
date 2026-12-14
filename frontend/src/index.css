@@ -2099,6 +2099,25 @@ textarea {
   font-style: normal;
 }
 
+/* D-085：通報上的病人資料 */
+.alert-card-meta {
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  margin-inline-start: 0.35rem;
+}
+
+.alert-card-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.9rem;
+  margin: 0.15rem 0 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.alert-card-facts > div { display: contents; }
+.alert-card-facts dt { color: var(--text-secondary); }
+.alert-card-facts dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+
 /* 版本紀錄摘要與歷程 */
 .version-summary {
   display: flex;
@@ -5242,4 +5261,31 @@ textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .arrival-btn.arrival-attention { animation: none; }
+}
+
+/* D-085：桌面右側欄——最大高度由 useFitToViewport 依實際上緣設定；時間資訊 2×2 小卡；下方還有內容時底部淡出 */
+@media (min-width: 1024px) {
+  .chat-side { max-height: none; padding-bottom: 0; }
+  .chat-side[data-more='true'] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+  }
+  .chat-side-inner .timing-dl.timing-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1px;
+    background: var(--separator);
+  }
+  .chat-side-inner .timing-dl.timing-tiles > div {
+    background: var(--bg-elevated);
+    border-top: 0;
+    padding: 0.7rem 0.85rem;
+    min-width: 0;
+  }
+  .chat-side-inner .timing-dl.timing-tiles > div[data-empty='true'] { padding-block: 0.7rem; }
+  .chat-side-inner .timing-dl.timing-tiles dt span,
+  .chat-side-inner .timing-dl.timing-tiles dd { overflow-wrap: anywhere; }
+}
+@media (min-width: 1024px) and (prefers-reduced-transparency: reduce), (min-width: 1024px) and (prefers-contrast: more) {
+  .chat-side[data-more='true'] { -webkit-mask-image: none; mask-image: none; }
 }

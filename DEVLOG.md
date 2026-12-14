@@ -561,3 +561,8 @@
 - 使用者提交 9b9d4b5 改用 pnpm／uv、`MODEL_ID` 改 Sonnet，推送後部署會失敗(`npm ci` 找不到 package-lock.json；兩個模型名稱測試寫 Haiku)。修正：部署流程改 `pnpm/action-setup` + `pnpm install --frozen-lockfile`；兩個測試改 `claude-sonnet-5-5`；README 安裝與啟動指令改 pnpm。
 - 查證：實際呼叫用的是生效設定的模型(D-056，預設仍 Haiku)，`MODEL_ID` 只在未指定時使用；本次不改預設值，已記入 D-084。`pyproject.toml` 要求 Python ≥3.13，部署仍是 3.12＋requirements.txt。
 - 本機照 CI 步驟：pnpm 嚴格安裝成功(略過 @firebase/util、protobufjs 的安裝腳本，不影響測試與建置)，前端 158 通過、兩個建置通過；後端 508 通過，唯一失敗 test_tc_auth_07 只在本機有 .secret.local 時執行，CI 會略過。
+
+## 2026-12-14 桌面右側欄不超出視窗(D-085)
+- 使用者回報右側欄下方「時間與叫號資訊」被擋。實測 1280×800：側欄從 y=131 開始，最大高度卻以黏住後的 y=76 計算，底部超出 31px；內容 782px 也大於可用的 645px。
+- 依使用者選擇：新增 `useFitToViewport`，以側欄實際上緣計算最大高度(`sideMaxHeight`，捲動、縮放、內容變化時重算)；側欄內時間資訊改 2×2 小卡(`timing-tiles`，寬度不足時自動一欄)；下方還有超過 8px 內容時底部淡出，減少透明度／高對比時不淡出。
+- 實測：1280×800 內容 632px 全部放得下、底部 763 不超出視窗、無淡出；1280×660 與 1024×768 側欄內捲動並淡出；文字放大 150% 無裁切。前端 162 通過(新增 TC-SIDE-FIT-01 三則與側欄斷言；TC-UI-17 曾逾時一次，重跑兩次皆通過)，lint 2 個既有警告，兩個建置通過。未部署。

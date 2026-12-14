@@ -306,6 +306,9 @@ describe('桌面懸浮側欄(D-078)', () => {
     const side = await screen.findByRole('complementary', { name: '路線地圖與時間資訊' })
     expect(within(side).getByRole('region', { name: '路線地圖' })).toBeInTheDocument()
     expect(within(side).getByText('走到下一站需要多久')).toBeInTheDocument()
+    // D-085：側欄時間資訊為 2×2 小卡，側欄有依視窗計算的最大高度
+    expect(within(side).getByText('走到下一站需要多久').closest('dl')?.className).toContain('timing-tiles')
+    expect(side.style.maxHeight).toMatch(/px$/)
     const card = screen.getByRole('region', { name: '規劃結果' })
     expect(within(card).queryByRole('region', { name: '路線地圖' })).toBeNull()
     expect(within(card).queryByText('走到下一站需要多久')).toBeNull()
