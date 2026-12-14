@@ -17,7 +17,7 @@ interface Bubble {
   afterPlan?: boolean // 規則回覆與其提問顯示在規劃卡片下方，不用捲回上面找
   suggestions?: string[]
   aiQuestion?: boolean
-  confirm?: boolean // D-058：抵達確認卡，等使用者按「確認已完成」或「還沒」
+  confirm?: boolean // D-082：抵達提示(舊紀錄可能有)；完成只用卡片上的「我已抵達，完成這一站」
   help?: boolean // D-072：身體不適，顯示「我需要求助」
   route?: { ids: string[]; distance: number } // D-073：直接前往某地點的路線
 }
@@ -47,6 +47,7 @@ export function ChatPage() {
   const [hint, setHint] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [nudgeArrival, setNudgeArrival] = useState(false) // D-082：抵達提示後提醒完成按鈕
   const wide = useMediaQuery('(min-width: 1024px)') // D-078：桌面改右側懸浮側欄
 
   async function run(action: (vid: string) => Promise<PlanResult>) {
@@ -55,6 +56,7 @@ export function ChatPage() {
     try {
       const { visit_id } = await api.createVisit()
       const result = await action(visit_id)
+      if (result.status === 'arrival_confirm') setNudgeArrival(true)
       if (SIDE_STATUSES.includes(result.status)) {
         setMessages((prev) => [
           ...prev.map((m, i) => (i === prev.length - 1 && m.role === 'user' ? { ...m, afterPlan: true } : m)),
@@ -69,6 +71,7 @@ export function ChatPage() {
         ])
       } else {
         setMessages((prev) => prev.map((m) => (m.afterPlan ? { ...m, afterPlan: false } : m)))
+        setNudgeArrival(false)
         setPlan(result)
       }
     } catch (e) {
@@ -153,16 +156,6 @@ export function ChatPage() {
                     </button>
                   </div>
                 )}
-                {m.confirm && (
-                  <div className="arrival-actions">
-                    <button type="button" className="btn-filled" disabled={busy} onClick={submitComplete}>
-                      確認已完成
-                    </button>
-                    <button type="button" className="btn-tinted" onClick={dismissConfirm}>
-                      還沒
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           )
@@ -178,6 +171,7 @@ export function ChatPage() {
       const { visit_id } = await api.createVisit()
       await api.resetVisit(visit_id)
       setMessages([])
+      setNudgeArrival(false)
       setPlan(null)
       setStationId(null)
       setText('')
@@ -190,23 +184,20 @@ export function ChatPage() {
     }
   }
 
-  // D-081：模擬走到終點，顯示 D-058 的抵達確認卡(已有就不重複)
+  // D-081、D-082：模擬走到終點，顯示一句提示並提醒完成按鈕(同一段只出現一次)
   const nextName = plan?.status === 'published' ? plan.next_station?.name : undefined
   const onArrive = useCallback(() => {
     if (!nextName) return
+    const text = `已模擬走到${nextName}。辦完後請按「我已抵達，完成這一站」。`
+    setNudgeArrival(true)
     setMessages((prev) =>
-      prev.some((m) => m.confirm)
+      prev.some((m) => m.text === text && m.afterPlan)
         ? prev
-        : [...prev, { id: prev.length + 1, role: 'note', text: `請確認已完成${nextName}？`, confirm: true, afterPlan: true }],
+        : [...prev, { id: prev.length + 1, role: 'note', text, confirm: true, afterPlan: true }],
     )
   }, [nextName])
 
-  function dismissConfirm() {
-    setMessages((prev) => prev.filter((m) => !m.confirm))
-  }
-
   function submitComplete() {
-    dismissConfirm()
     void run((vid) => api.complete(vid))
   }
 
@@ -297,7 +288,12 @@ export function ChatPage() {
             arrivalAction={
               plan.status === 'published' ? (
                 <div className="arrival-bar stagger-card">
-                  <button type="button" className="btn-filled btn-shimmer arrival-btn" disabled={busy} onClick={submitComplete}>
+                  <button
+                    type="button"
+                    className={`btn-filled btn-shimmer arrival-btn${nudgeArrival ? ' arrival-attention' : ''}`}
+                    disabled={busy}
+                    onClick={submitComplete}
+                  >
                     <Icon name="mapPin" size={16} />
                     <span>我已抵達，完成這一站</span>
                   </button>

@@ -59,6 +59,11 @@ def test_tc_done_02_arrival_phrase_asks_confirmation(env, mock_ids):
     assert ans["status"] == "arrival_confirm"
     assert ans["next_station"]["id"] == body["next_station"]["id"]
     assert len(env.planner.calls) == calls
+    # D-082：一句提示，指向唯一的完成按鈕；不登錄完成
+    assert ans["message"] == f"辦完{body['next_station']['name']}後，請按「我已抵達，完成這一站」。"
+    again = env.client.get(f"/api/visits/{vid}/current-plan", headers=h)
+    if again.status_code == 200 and again.get_json().get("next_station"):
+        assert again.get_json()["next_station"]["id"] == body["next_station"]["id"]
 
 
 def test_tc_done_02_arrival_phrase_without_plan_is_normal(env, mock_ids):

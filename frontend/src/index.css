@@ -5229,3 +5229,17 @@ textarea {
   font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-pill); text-decoration: none;
 }
 .route-map-btn::after { content: ''; position: absolute; inset: -6px -2px; }
+
+/* D-082：抵達提示後提醒唯一的完成按鈕；減少動態效果時只留外框不閃動 */
+.arrival-btn.arrival-attention {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  animation: arrival-attention-pulse 1.6s ease-in-out infinite;
+}
+@keyframes arrival-attention-pulse {
+  0%, 100% { outline-color: var(--accent); }
+  50% { outline-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrival-btn.arrival-attention { animation: none; }
+}

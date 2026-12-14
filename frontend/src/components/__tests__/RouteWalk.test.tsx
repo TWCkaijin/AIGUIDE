@@ -53,11 +53,13 @@ describe('路線地圖模擬走動(D-081)', () => {
     act(() => vi.advanceTimersByTime(3000))
     expect(screen.getByText('模擬位置：測試抽血站')).toBeInTheDocument()
     expect(caption(map)).toEqual(['二樓平面圖'])
-    expect(screen.getAllByText('請確認已完成測試抽血站？')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: '確認已完成' })).toBeInTheDocument()
+    const hint = '已模擬走到測試抽血站。辦完後請按「我已抵達，完成這一站」。' // D-082
+    expect(screen.getAllByText(hint)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '確認已完成' })).toBeNull()
+    expect(screen.getByRole('button', { name: '我已抵達，完成這一站' }).className).toContain('arrival-attention')
     expect(screen.getByRole('button', { name: '重新開始' })).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(9000))
-    expect(screen.getAllByText('請確認已完成測試抽血站？')).toHaveLength(1)
+    expect(screen.getAllByText(hint)).toHaveLength(1)
   })
 
   it('TC-WALK-02 暫停後不再前進', async () => {

@@ -137,20 +137,23 @@ describe('第二輪改版(D-057～D-059)', () => {
     expect(screen.queryByRole('button', { name: '我已抵達，完成這一站' })).toBeNull()
   })
 
-  it('TC-DONE-02 抵達確認卡：確認才呼叫 complete；「還沒」不呼叫', async () => {
-    const confirmPlan = { status: 'arrival_confirm', message: '請確認您已抵達測試抽血站並完成這一站？', next_station: { id: 'ST_BLOOD', name: '測試抽血站' } }
+  it('TC-DONE-02、03 輸入「我到了」：只顯示一句提示並提醒完成按鈕，沒有另一組確認按鈕(D-082)', async () => {
+    const hint = { status: 'arrival_confirm', message: '辦完測試抽血站後，請按「我已抵達，完成這一站」。', next_station: { id: 'ST_BLOOD_DRAW', name: '測試抽血站' } }
     const api = makeApi({
-      plan: vi.fn().mockResolvedValue(confirmPlan),
+      plan: vi.fn().mockResolvedValue(hint),
       complete: vi.fn().mockResolvedValue({ status: 'all_done', message: '今日行程已全部完成，辛苦了！' }),
     })
-    renderWithApp(<ChatPage />, { api })
+    renderWithApp(<ChatPage />, { api, plan: PUBLISHED as PlanResult })
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('今日事務'), '我到了{Enter}')
-    expect(await screen.findByText('請確認您已抵達測試抽血站並完成這一站？')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '還沒' }))
-    expect(api.complete).not.toHaveBeenCalled()
+    const arrive = await screen.findByRole('button', { name: '我已抵達，完成這一站' })
+    expect(arrive.className).not.toContain('arrival-attention')
     await user.type(screen.getByLabelText('今日事務'), '我到了{Enter}')
-    await user.click(await screen.findByRole('button', { name: '確認已完成' }))
+    expect(await screen.findByText('辦完測試抽血站後，請按「我已抵達，完成這一站」。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '確認已完成' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '還沒' })).toBeNull()
+    expect(api.complete).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '我已抵達，完成這一站' }).className).toContain('arrival-attention')
+    await user.click(screen.getByRole('button', { name: '我已抵達，完成這一站' }))
     expect(api.complete).toHaveBeenCalled()
   })
 

@@ -510,7 +510,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         if visit.last_station and is_arrival_phrase(text):
             st = station_payload(s, visit.last_station)
             return jsonify(status="arrival_confirm", next_station=st,
-                           message=f"請確認您已抵達{st['name']}並完成這一站？")
+                           message=f"辦完{st['name']}後，請按「我已抵達，完成這一站」。")  # D-082
         return None
 
     def do_plan(vid, visit, text):
