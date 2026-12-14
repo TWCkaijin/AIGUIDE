@@ -257,3 +257,15 @@ def test_tc_map_04_static_has_layout(env, mock_ids):
     assert set(lay["floors"]) == {"1F", "2F"} and lay["floors"]["1F"]["walls"]
     assert lay["nodes"]["N1_ENTRANCE"] == [500, 550] and "E01" in lay["paths"]
     assert "_status" not in lay or isinstance(lay["_status"], str)
+
+
+def test_tc_time_lb_04_total_not_shorter_than_walk_plus_wait(make_env, mock_ids):
+    """D-079：AI 整趟估計 1 分鐘，比步行＋下一站等候還短 → 顯示下限；原始值保留。"""
+    queue = _queue_file()
+    env = make_env([_with(1, 1)])
+    body = _plan(env, mock_ids)
+    wait = queue.get(body["next_station"]["id"], {}).get("wait_minutes")
+    if not wait:
+        pytest.skip("下一站沒有等候資料")
+    assert body["total_estimate"] == {"text": str(1 + wait), "tag": "AI 估計（原型示意）"}
+    assert body["total_minutes_estimate"] == 1

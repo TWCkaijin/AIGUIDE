@@ -33,7 +33,7 @@ from rules.candidates import applies
 from rules.demo_drafts import list_examples
 from rules.progress import EmptyTodayText, NoExamSelected, UnknownExam, Visit, push_orders
 from rules.visit_activity import StationConflict, complete_station, metrics_snapshot, start_segment, visit_summary
-from rules.queue_mock import MockQueue, format_estimate
+from rules.queue_mock import MockQueue, format_estimate, format_total_estimate
 from rules.queue_wait import DEFAULT_MINUTES_PER_PERSON, estimate_wait, is_arrival_phrase, parse_ticket
 
 # D-053：第一次提問且沒有起點、沒有確認站點時，預設在一樓正門
@@ -439,7 +439,9 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             visit.last_question = None
             visit.purpose = purpose
             out = result.output
-            walk, total = format_estimate(out["walk_minutes_estimate"]), format_estimate(out["total_minutes_estimate"])
+            walk = format_estimate(out["walk_minutes_estimate"])
+            total = format_total_estimate(out["total_minutes_estimate"], walk_minutes=out["walk_minutes_estimate"],
+                                          wait_minutes=s.queue.wait_minutes(out["next_station_id"]))  # D-079
             visit.last_station = out["next_station_id"]
             visit.route_node_ids = tuple(out["route_node_ids"])
             visit.route_data_version = combo.data_version

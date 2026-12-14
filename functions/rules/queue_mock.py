@@ -48,6 +48,11 @@ class MockQueue:
         v = self._data.get(station_id, {}).get("minutes_per_person")
         return v if isinstance(v, int) and v > 0 else default
 
+    def wait_minutes(self, station_id: str):
+        """下一站的模擬等候分鐘數；沒有資料回傳 None(D-079 下限用)。"""
+        v = self._data.get(station_id, {}).get("wait_minutes")
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
     def display(self, station_id: str, current_number: str | None = None) -> QueueDisplay:
         row = self._data.get(station_id, {})
         wait, number = row.get("wait_minutes"), current_number or row.get("current_number")
@@ -61,3 +66,19 @@ def format_estimate(value) -> EstimateDisplay:
     if value is None or value <= 0:
         return EstimateDisplay(NO_ESTIMATE_TEXT, None)
     return EstimateDisplay(str(value), AI_ESTIMATE_TAG)
+
+
+def _positive(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+
+
+def format_total_estimate(total, *, walk_minutes, wait_minutes) -> EstimateDisplay:
+    """D-079：整趟估計不得小於「步行估計＋下一站等候」(只計有資料的部分)；沒有值或 ≤0 照 D-026 顯示暫無估計。"""
+    if not _positive(total):
+        return format_estimate(total)
+    parts = [v for v in (walk_minutes, wait_minutes) if _positive(v)]
+    if parts:
+        floor = round(sum(parts), 1)
+        if total < floor:
+            return format_estimate(int(floor) if floor == int(floor) else floor)
+    return format_estimate(total)
