@@ -26,6 +26,14 @@ describe('路線地圖模擬走動(D-081)', () => {
     expect(screen.getByRole('button', { name: '回到我的位置' })).toBeInTheDocument()
   })
 
+  it('TC-WALK-05 模擬走動與開啟地圖按鈕在地圖卡片內', async () => {
+    renderWithApp(<ChatPage />, { plan })
+    const map = await screen.findByRole('region', { name: '路線地圖' })
+    const figure = map.querySelector('figure') as HTMLElement
+    expect(within(figure).getByRole('button', { name: '開始模擬走動' })).toBeInTheDocument()
+    expect(within(figure).getByRole('link', { name: /在醫院地圖開啟/ })).toBeInTheDocument()
+  })
+
   it('TC-WALK-01 只有一層的路線不顯示切換鈕', async () => {
     renderWithApp(<ChatPage />, { plan: { ...plan, route_node_ids: ['N1_REGISTRATION', 'N1_LOBBY'] } as PlanResult })
     await screen.findByRole('region', { name: '路線地圖' })

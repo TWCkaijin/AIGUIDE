@@ -74,6 +74,36 @@ export function RouteMap({ ids, onArrive }: { ids: string[]; onArrive?: () => vo
           destNodeId={ids[last]}
           routeNodeIds={ids}
         />
+        {/* D-081：模擬走動與開啟地圖按鈕縮小，放在地圖卡片右下角 */}
+        <div className="route-map-walk">
+          {started && (
+            <p className="route-map-status" aria-live="polite">模擬位置：{nodeName(here)}</p>
+          )}
+          <div className="route-map-walk-btns">
+            {running ? (
+              <button type="button" className="btn-tinted route-map-btn" onClick={() => setRunning(false)}>暫停</button>
+            ) : done ? (
+              <button type="button" className="btn-tinted route-map-btn" onClick={start}>重新開始</button>
+            ) : started ? (
+              <button type="button" className="btn-tinted route-map-btn" onClick={() => setRunning(true)}>繼續</button>
+            ) : (
+              <button type="button" className="btn-filled route-map-btn" onClick={start}>
+                <Icon name="navigation" size={14} />
+                <span>開始模擬走動</span>
+              </button>
+            )}
+            {!follow && (
+              <button type="button" className="btn-tinted route-map-btn" onClick={() => setFollow(true)}>
+                <Icon name="mapPin" size={14} />
+                <span>回到我的位置</span>
+              </button>
+            )}
+            <Link to="/map" className="btn-tinted route-map-btn">
+              <Icon name="map" size={14} />
+              <span>在醫院地圖開啟</span>
+            </Link>
+          </div>
+        </div>
       </figure>
 
       {floorIds.length > 1 && (
@@ -90,34 +120,6 @@ export function RouteMap({ ids, onArrive }: { ids: string[]; onArrive?: () => vo
             <Icon name="chevronRight" size={18} />
           </button>
         </div>
-      )}
-
-      <div className="route-map-walk">
-        {running ? (
-          <button type="button" className="btn-tinted route-map-btn" onClick={() => setRunning(false)}>暫停</button>
-        ) : done ? (
-          <button type="button" className="btn-tinted route-map-btn" onClick={start}>重新開始</button>
-        ) : started ? (
-          <button type="button" className="btn-tinted route-map-btn" onClick={() => setRunning(true)}>繼續</button>
-        ) : (
-          <button type="button" className="btn-filled route-map-btn" onClick={start}>
-            <Icon name="navigation" size={16} />
-            <span>開始模擬走動</span>
-          </button>
-        )}
-        {!follow && (
-          <button type="button" className="btn-tinted route-map-btn" onClick={() => setFollow(true)}>
-            <Icon name="mapPin" size={16} />
-            <span>回到我的位置</span>
-          </button>
-        )}
-        <Link to="/map" className="btn-tinted plan-route-map-link">
-          <Icon name="map" size={16} />
-          <span>在醫院地圖開啟</span>
-        </Link>
-      </div>
-      {started && (
-        <p className="route-map-status" aria-live="polite">模擬位置：{nodeName(here)}</p>
       )}
     </section>
   )
