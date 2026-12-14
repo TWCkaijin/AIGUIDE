@@ -71,7 +71,66 @@ ANTHROPIC_API_KEY=<你自己的 Claude API 金鑰>
 python3 scripts/validate_mock_data.py mock_data_draft
 ```
 
-## 三、自動測試
+## 三、啟動(本機開發)
+
+> 指令都從專案根目錄開始。先完成「二、第一次設定」，並確認 `functions/.secret.local` 與 `mock_data_draft/` 都在。
+
+| 要開的東西 | 指令 | 網址 |
+|---|---|---|
+| 後端(Emulator) | `firebase emulators:start --project demo-aiguide --only functions,firestore,auth` | API：http://127.0.0.1:5001 ；Emulator 管理介面：http://127.0.0.1:4000 |
+| 使用者前端(病人端) | `cd frontend && npm run dev` | http://localhost:5173 |
+| 管理者前端(後台) | 用上面同一個開發伺服器開 `/admin`；或另開一個(見下方) | http://localhost:5173/admin |
+
+### 1. 後端(終端機 A，一定要先開)
+
+```bash
+firebase emulators:start --project demo-aiguide --only functions,firestore,auth
+```
+
+- 會在本機啟動 Cloud Function「api」(Flask)、Firestore 與登入用的 Auth，全部是模擬器，不連雲端。
+- 看到 `All emulators ready!` 才算好。檢查：`curl http://127.0.0.1:5001/demo-aiguide/asia-east1/api/api/health` 回 `{"status":"ok"}`。
+- 本機後端直接讀 `mock_data_draft/`，**不需要先上傳資料到 Firestore**；登入驗證碼讀 `functions/.secret.local` 的 `TEST_LOGIN_CODE`。
+- 改了 `functions/` 的 Python 程式後，要停掉(Ctrl+C)再重開才會生效。
+
+### 2. 使用者前端(終端機 B)
+
+```bash
+cd frontend
+npm run dev
+```
+
+- 打開 http://localhost:5173 ，用模擬身分登入(見「五、手動測試」)。
+- 前端的 `/api` 請求會自動轉到終端機 A 的後端(設定在 `frontend/vite.config.ts`)，所以後端沒開時畫面會顯示連線錯誤。
+- 改前端程式會自動更新畫面，不用重開。
+
+### 3. 管理者前端(後台)
+
+最簡單：在使用者前端開著的情況下，直接開 **http://localhost:5173/admin** ，用員工帳號登入。
+
+想要和線上後台一樣「根網址就是後台」、分頁標題顯示「醫院通 管理台」，另開終端機 C：
+
+```bash
+cd frontend
+VITE_APP_MODE=admin npx vite --port 5174 --bypass-lock
+```
+
+再打開 http://localhost:5174 。`--bypass-lock` 是因為 Vite 不允許同一個專案同時開兩個開發伺服器，不加會出現「Found another Vite dev process」。
+
+### 4. 建置成正式檔案(部署用，平常開發不需要)
+
+```bash
+cd frontend
+npm run build          # 使用者前端 → frontend/dist
+npm run build:admin    # 管理者前端 → frontend/dist-admin
+```
+
+推送到 `main` 後，GitHub Actions 會自動建置並部署到 Firebase：使用者端 https://aihealthcare-51126.web.app ，後台 https://aihealthcare-51126-admin.web.app 。
+
+### 關閉
+
+各終端機按 Ctrl+C。Emulator 沒關乾淨、port 被佔用時，見「七、常見問題」。
+
+## 四、自動測試
 
 > 每個指令都在專案根目錄執行。
 
@@ -124,27 +183,13 @@ cd functions
 ANTHROPIC_API_KEY=<你的金鑰> venv/bin/python -m pytest tests/ai/test_planner.py -k real_api -q
 ```
 
-## 四、手動測試(實際操作畫面)
+## 五、手動測試(實際操作畫面)
 
 ### 啟動
 
-開兩個終端機。
+依「三、啟動」開好後端與使用者前端，打開 http://localhost:5173 。Emulator 管理介面在 http://127.0.0.1:4000。
 
-終端機 A — 啟動 Emulator：
-
-```bash
-firebase emulators:start --project demo-aiguide
-```
-
-終端機 B — 啟動前端(`/api` 會自動轉到 Emulator)：
-
-```bash
-cd frontend && npm run dev
-```
-
-開啟 Vite 顯示的網址(通常是 http://localhost:5173)。Emulator 管理介面在 http://127.0.0.1:4000。
-
-> 後端資料(行程、求助、審核紀錄)存在記憶體，Emulator 重啟就清空；重新整理頁面會登出，需重新登入。
+> 行程、求助等資料存在 Firestore Emulator，Emulator 重啟就清空。登入狀態保存在分頁內(D-074)：重新整理不會登出，關閉分頁才會。
 
 ### 病人端(手機寬度，約 375 px)
 
@@ -182,13 +227,13 @@ cd frontend && npm run dev
 
 病人端按求助 → 用 `E30572` 或 `E30619` 登入後台，看「求助通報」是否有新通報(有文字標示，不只靠顏色)。
 
-## 五、無障礙與介面檢查
+## 六、無障礙與介面檢查
 
 - 自動檢查：前端 `npm test` 內含 axe-core，涵蓋登入、病人端 5 個畫面、後台 7 個分頁。
 - 人工檢查：鍵盤 Tab 走完每個畫面(焦點外框清楚)、系統開啟「減少動態效果」「提高對比」、瀏覽器放大 200%。
 - 尚未驗證：VoiceOver／NVDA 真實朗讀、真機 Safari、高對比模式外觀(見 `DEVLOG.md`)。
 
-## 六、常見問題
+## 七、常見問題
 
 | 狀況 | 原因與處理 |
 |---|---|
@@ -196,9 +241,10 @@ cd frontend && npm run dev
 | 登入一直顯示「驗證碼錯誤」 | `functions/.secret.local` 的 `TEST_LOGIN_CODE` 沒填，或與輸入不同 |
 | AI 對話永遠是服務台備援 | 沒有 `ANTHROPIC_API_KEY`；或呼叫逾時／重試用完(依規格轉服務台) |
 | 前端 API 全部失敗 | 終端機 A 的 Emulator 沒起來；確認 http://127.0.0.1:5001 可連 |
+| 開第二個前端出現「Found another Vite dev process」 | 同一專案只能開一個 Vite；加 `--bypass-lock`(見「三、啟動」第 3 項) |
 | Emulator 殘留佔用 port | `pkill -f firebase` 或 `lsof -i :5001` 後結束該程序 |
-| 重新整理後變成登入頁 | 目前不保存登入狀態，屬已知限制 |
+| 重新整理後變成登入頁 | 登入狀態只保存在同一個分頁(D-074)；開新分頁或關掉分頁要重新登入 |
 
-## 七、工作規則(摘要，全文見 `CLAUDE.md`)
+## 八、工作規則(摘要，全文見 `CLAUDE.md`)
 
 先改文件再改程式、先寫測試再寫程式；數值與名單只引用 `decisions.md`；每次結果都要一樣的部分只用規則程式；只用模擬資料；每個任務要在 `tasks.md` 打勾、在 `DEVLOG.md` 記一筆、做一次 commit。
