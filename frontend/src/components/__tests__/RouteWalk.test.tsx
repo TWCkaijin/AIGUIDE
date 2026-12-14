@@ -108,3 +108,22 @@ describe('路線清單收合(D-081)', () => {
     expect(within(list).queryByRole('button')).toBeNull()
   })
 })
+
+describe('緩慢行進標記(D-083)', () => {
+  it('TC-WALK-06 傳入行進中的點：在該點畫「目前位置」標記；沒有就不畫', async () => {
+    const { render } = await import('@testing-library/react')
+    const { FloorPlan } = await import('../FloorPlan')
+    const { STATIC_WITH_LAYOUT } = await import('../../test/fixtures')
+    const data = STATIC_WITH_LAYOUT as unknown as Parameters<typeof FloorPlan>[0]['data']
+    const ids = ['N1_REGISTRATION', 'N1_LOBBY']
+    const { container, rerender } = render(
+      <FloorPlan data={data} floorId="1F" currentNodeId={null} destNodeId="N1_LOBBY" routeNodeIds={ids} walkerPoint={[100, 250]} />,
+    )
+    const walker = container.querySelector('[data-testid="route-walker"]') as SVGGElement
+    expect(walker).not.toBeNull()
+    expect(walker.getAttribute('transform')).toContain('translate(100 250)')
+    expect(walker).toHaveTextContent('目前位置')
+    rerender(<FloorPlan data={data} floorId="1F" currentNodeId="N1_REGISTRATION" destNodeId="N1_LOBBY" routeNodeIds={ids} />)
+    expect(container.querySelector('[data-testid="route-walker"]')).toBeNull()
+  })
+})

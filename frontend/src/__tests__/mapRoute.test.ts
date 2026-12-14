@@ -1,6 +1,6 @@
 // TC-MAP-05、TC-UI-46(逐步導覽文字)：路線折線串接與逐步文字，由規則程式(前端純函式)產生，不交給 AI。
 import { describe, expect, it } from 'vitest'
-import { buildGuideSteps, routePoints } from '../mapRoute'
+import { buildGuideSteps, pointAlong, routePoints } from '../mapRoute'
 
 const PATHS = {
   E1: [[0, 0], [10, 0]],
@@ -67,5 +67,24 @@ describe('TC-UI-46 逐步導覽文字', () => {
   it('只有一個節點或空路線：沒有步驟', () => {
     expect(buildGuideSteps(['N1_A'], NODES, FLOORS)).toEqual([])
     expect(buildGuideSteps([], NODES, FLOORS)).toEqual([])
+  })
+})
+
+describe('TC-WALK-06 沿折線取點(D-083)', () => {
+  const L = [[0, 0], [10, 0], [10, 10]] // 總長 20，轉角在 10
+  it('0 是起點、1 是終點', () => {
+    expect(pointAlong(L, 0)).toEqual([0, 0])
+    expect(pointAlong(L, 1)).toEqual([10, 10])
+  })
+  it('依長度比例取點，可跨轉角', () => {
+    expect(pointAlong(L, 0.25)).toEqual([5, 0])
+    expect(pointAlong(L, 0.5)).toEqual([10, 0])
+    expect(pointAlong(L, 0.75)).toEqual([10, 5])
+  })
+  it('超出範圍夾在兩端；單點或空陣列', () => {
+    expect(pointAlong(L, -1)).toEqual([0, 0])
+    expect(pointAlong(L, 2)).toEqual([10, 10])
+    expect(pointAlong([[3, 4]], 0.5)).toEqual([3, 4])
+    expect(pointAlong([], 0.5)).toBeNull()
   })
 })

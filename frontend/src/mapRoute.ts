@@ -72,3 +72,29 @@ export function buildGuideSteps(
   }
   return steps
 }
+
+/** D-083：沿折線依長度比例 f(0～1)取點，供模擬走動平順移動；空陣列回傳 null。 */
+export function pointAlong(pts: number[][], f: number): number[] | null {
+  if (pts.length === 0) return null
+  if (pts.length === 1) return [pts[0][0], pts[0][1]]
+  const t = Math.min(1, Math.max(0, f))
+  const segs: number[] = []
+  let total = 0
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+    segs.push(d)
+    total += d
+  }
+  if (total === 0) return [pts[0][0], pts[0][1]]
+  let target = t * total
+  for (let i = 0; i < segs.length; i++) {
+    if (target <= segs[i] || i === segs.length - 1) {
+      const k = segs[i] === 0 ? 0 : Math.min(1, target / segs[i])
+      const [ax, ay] = pts[i]
+      const [bx, by] = pts[i + 1]
+      return [ax + (bx - ax) * k, ay + (by - ay) * k]
+    }
+    target -= segs[i]
+  }
+  return [pts[pts.length - 1][0], pts[pts.length - 1][1]]
+}

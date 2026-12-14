@@ -17,6 +17,7 @@ interface Props {
   destNodeId: string | null
   routeNodeIds: string[]
   activeStep?: GuideStep | null
+  walkerPoint?: number[] | null // D-083：模擬走動行進中的位置(地圖座標)
 }
 
 function formatPoints(pts: number[][]): string {
@@ -46,7 +47,7 @@ function Shape({ kind, x, y, cls }: { kind: string; x: number; y: number; cls: s
   return <circle className={cls} cx={x} cy={y} r={7} />
 }
 
-export function FloorPlan({ data, floorId, currentNodeId, destNodeId, routeNodeIds, activeStep = null }: Props) {
+export function FloorPlan({ data, floorId, currentNodeId, destNodeId, routeNodeIds, activeStep = null, walkerPoint = null }: Props) {
   const floor = data.floors.find((f) => f.id === floorId)
   const nodes = useMemo(() => data.nodes.filter((n) => n.floor === floorId), [data, floorId])
   const floorOf = useMemo(() => new Map(data.nodes.map((n) => [n.id, n.floor])), [data])
@@ -306,6 +307,22 @@ export function FloorPlan({ data, floorId, currentNodeId, destNodeId, routeNodeI
             )
           })}
         </g>
+
+        {/* D-083：模擬走動行進中的「目前位置」 */}
+        {walkerPoint && (
+          <g
+            className="fp-walker"
+            data-testid="route-walker"
+            transform={`translate(${walkerPoint[0]} ${walkerPoint[1]}) scale(${NODE_SCALE})`}
+          >
+            <circle className="fp-pulse-beacon fp-pulse-here" cx={0} cy={0} r={18} />
+            <circle className="fp-ring fp-ring-here" cx={0} cy={0} r={15} />
+            <circle className="fp-node fp-here" cx={0} cy={0} r={7} />
+            <text className="fp-tag fp-tag-here" x={0} y={-22} textAnchor="middle">
+              目前位置
+            </text>
+          </g>
+        )}
       </svg>
     )
   }
