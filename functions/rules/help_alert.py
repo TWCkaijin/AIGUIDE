@@ -1,7 +1,7 @@
-"""R-HELP：求助通報(FR-23；D-010、D-011 Q-30)。
+"""R-HELP：求助通報(FR-23；D-010、D-011 Q-30、D-086)。
 
-- 通報只含模擬姓名、必要時的無障礙需求、目前站點或導引路段(未掌握時標示「位置待確認」)；
-  不含醫囑、年齡、性別與完整對話；送給護理站與服務台。
+- 通報含模擬姓名、年齡、性別、醫囑(檢查項目名稱)、無障礙需求(一律附上)、今日行程進度、
+  目前站點或導引路段(未掌握時標示「位置待確認」)；不含完整對話；所有員工角色都看得到(D-086)。
 - LLM 的 suggest_help 只用來彈出按鈕，不自動送出通報；通報只在使用者按下按鈕後建立。
 - 同時引導前往最近的顯眼地標：路徑最短，需無障礙者只算無障礙路段，等長依地標識別碼排序。
 """
@@ -11,14 +11,13 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from rules.rbac import Account
+from rules.rbac import ROLES, Account
 from rules.service_desk import _shortest_paths
 from rules.static_data import StaticData
 
 LOCATION_UNKNOWN_TEXT = "位置待確認"
-UNIT_NURSING_STATION = "UNIT_NURSING_STATION"
-UNIT_SERVICE_DESK = "UNIT_SERVICE_DESK"
-RECIPIENTS = (UNIT_NURSING_STATION, UNIT_SERVICE_DESK)
+ALL_STAFF = "ALL_STAFF"
+RECIPIENTS = (ALL_STAFF,)  # D-086：四種員工角色都收到
 
 
 @dataclass(frozen=True)
@@ -37,10 +36,20 @@ class HelpAlert:
     location_text: str
     recipients: tuple[str, ...]
     landmark: LandmarkGuide | None
+    age: int | None = None
+    sex: str | None = None
+    orders: tuple[tuple[str, str], ...] = ()
+    progress: tuple[bool, int, int, str | None] = (False, 0, 0, None)  # 已確認、已完成、總站數、下一站
 
     def to_dict(self) -> dict:
-        d: dict = {
+        confirmed, done, total, next_station = self.progress
+        return {
             "name": self.name,
+            "age": self.age,
+            "sex": self.sex,
+            "orders": [{"id": i, "name": n} for i, n in self.orders],
+            "accessibility_need": self.accessibility_need,  # D-086：一律附上
+            "progress": {"confirmed": confirmed, "done": done, "total": total, "next_station": next_station},
             "location": self.location,
             "location_text": self.location_text,
             "recipients": list(self.recipients),
@@ -48,9 +57,6 @@ class HelpAlert:
                 "id": self.landmark.id, "name": self.landmark.name,
                 "route_node_ids": list(self.landmark.route_node_ids), "length_m": self.landmark.length_m},
         }
-        if self.accessibility_need:  # 有必要才附上(D-011 Q-30)
-            d["accessibility_need"] = True
-        return d
 
 
 def nearest_landmark(static: StaticData, node: str, *, accessibility_need: bool) -> LandmarkGuide | None:
@@ -67,8 +73,18 @@ def nearest_landmark(static: StaticData, node: str, *, accessibility_need: bool)
     return LandmarkGuide(best.id, best.name, tuple(reversed(path)), dist[best.node_id])
 
 
-def build_help_alert(static: StaticData, patient: Mapping, *, location) -> HelpAlert:
-    """location：None(位置不明)、("station", 站點 id) 或 ("segment", 起點節點, 終點節點)。"""
+def itinerary_progress(itinerary) -> tuple[bool, int, int, str | None]:
+    """itinerary：None(行程尚未確認)或依序的步驟 [{station_name, done}]。下一站＝第一個未完成步驟。"""
+    if itinerary is None:
+        return (False, 0, 0, None)
+    steps = list(itinerary)
+    pending = [s["station_name"] for s in steps if not s["done"]]
+    return (True, len(steps) - len(pending), len(steps), pending[0] if pending else None)
+
+
+def build_help_alert(static: StaticData, patient: Mapping, *, location, itinerary=None) -> HelpAlert:
+    """location：None(位置不明)、("station", 站點 id) 或 ("segment", 起點節點, 終點節點)。
+    itinerary：已確認的今日行程步驟(見 itinerary_progress)；None 表示尚未確認。"""
     need = bool(patient.get("accessibility_need", False))  # D-030
     loc_dict, text, node = None, LOCATION_UNKNOWN_TEXT, None
     if location is not None and location[0] == "station":
@@ -80,7 +96,10 @@ def build_help_alert(static: StaticData, patient: Mapping, *, location) -> HelpA
         loc_dict = {"kind": "segment", "from": location[1], "to": location[2]}
         text = f"{static.node_names[location[1]]}→{static.node_names[location[2]]}"
     landmark = nearest_landmark(static, node, accessibility_need=need) if node else None
-    return HelpAlert(patient["name"], need, loc_dict, text, RECIPIENTS, landmark)
+    orders = tuple((o, static.exam_names.get(o, o)) for o in patient.get("orders", ()))
+    return HelpAlert(patient["name"], need, loc_dict, text, RECIPIENTS, landmark,
+                     age=patient.get("age"), sex=patient.get("sex"), orders=orders,
+                     progress=itinerary_progress(itinerary))
 
 
 def help_prompt(plan_output: Mapping) -> dict:
@@ -132,8 +151,6 @@ class HelpBoard:
         if now is None:
             now = self.now()
         self._purge(now)
-        unit = {"nursing_station": UNIT_NURSING_STATION, "service_desk": UNIT_SERVICE_DESK}.get(account.role)
-        if not unit:
+        if account.role not in ROLES:  # D-086：四種員工角色都看得到全部通報
             return []
-        return [(uid, a, max(0.0, self.ttl_seconds - (now - t)))
-                for uid, (a, t) in self._items.items() if unit in a.recipients]
+        return [(uid, a, max(0.0, self.ttl_seconds - (now - t))) for uid, (a, t) in self._items.items()]

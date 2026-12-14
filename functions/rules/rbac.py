@@ -27,9 +27,9 @@ class Account:
 
 def visible_tabs(account: Account) -> list[str]:
     if account.role == "department":
-        return ["部門資訊", "站點登錄"]
+        return ["求助通報", "部門資訊", "站點登錄"]  # D-086：求助通報給所有員工，放第一個
     if account.role == "nursing_admin":
-        tabs = ["部門資訊"]
+        tabs = ["求助通報", "部門資訊"]
         if "review" in account.permissions:
             tabs.append("部門更新審核")
         tabs.append("模型設定")
@@ -58,7 +58,7 @@ def authorize(account: Account, action: str, *, department: str | None = None) -
         "notifications": admin,
         "audit": admin,
         "station_complete": True,  # 上方已核對四種受允許的員工角色
-        "help_alerts": account.role in ("nursing_station", "service_desk"),
+        "help_alerts": True,  # D-086：四種員工角色都可檢視並標記已處理
         "proxy_entry": account.role == "service_desk",
         "push_orders": admin and "simulate" in account.permissions,
         "modify_other_data": False,  # 任何角色都不能直接改動別人的進度、醫囑等資料

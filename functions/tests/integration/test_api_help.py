@@ -6,15 +6,20 @@ def test_tc_api_13_help_alert_visibility(env, mock_ids):
     r = env.client.post("/api/help", headers=h,
                         json={"location": {"kind": "station", "station_id": "ST_CLINIC"}})
     assert r.status_code == 201
-    for account in ("E30572", "E30619"):
+    # D-086：四種員工角色都看得到，並附年齡、性別、醫囑名稱、行程進度
+    for account in ("E30572", "E30619", "E20884", "E10231"):
         r = env.client.get("/api/staff/help-alerts", headers=env.staff(account))
         assert r.status_code == 200
         alerts = r.get_json()["alerts"]
         assert len(alerts) == 1 and alerts[0]["name"] == "陳志遠"
         assert alerts[0]["accessibility_need"] is True
-        assert "age" not in alerts[0] and "orders" not in alerts[0]
-    r = env.client.get("/api/staff/help-alerts", headers=env.staff("E20884"))
-    assert r.status_code == 403
+        assert alerts[0]["age"] == 78 and alerts[0]["sex"] == "男"
+        assert alerts[0]["orders"] == [{"id": "EXAM_CXR", "name": "胸部 X 光"}]
+        assert alerts[0]["progress"]["confirmed"] is False
+    # 部門人員也能標記已處理
+    aid = alerts[0]["id"]
+    assert env.client.post(f"/api/staff/help-alerts/{aid}/resolve", headers=env.staff("E20884")).status_code == 200
+    assert env.client.get("/api/staff/help-alerts", headers=env.staff("E30572")).get_json()["alerts"] == []
 
 
 def test_help_unknown_location(env, mock_ids):
@@ -55,3 +60,15 @@ def test_tc_help_13_server_clock_and_alert_expiry(env, mock_ids):
     assert {row["id"]: row["expires_at"] for row in data["alerts"]} == deadlines
     for row in data["alerts"]:
         assert row["expires_at"] == data["server_time"] + row["remaining_seconds"]
+
+
+def test_help_alert_progress_after_confirmed_plan(env, mock_ids):
+    """D-086：行程確認後，通報附已完成幾站／共幾站與下一站。"""
+    h = env.patient("林曉安", mock_ids)
+    vid = env.client.post("/api/visits", headers=h).get_json()["visit_id"]
+    env.client.post(f"/api/visits/{vid}/plan", headers=h, json={"text": "抽血", "start_node": "N1_REGISTRATION"})
+    me = env.client.get("/api/me", headers=h).get_json()["itinerary"]
+    assert env.client.post("/api/help", headers=h, json={}).status_code == 201
+    alert = env.client.get("/api/staff/help-alerts", headers=env.staff("E30572")).get_json()["alerts"][0]
+    assert alert["progress"] == {"confirmed": True, "done": 0, "total": len(me),
+                                 "next_station": me[0]["station_name"]}

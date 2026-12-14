@@ -9,8 +9,8 @@ def test_tc_adm_11_resolve_then_renew(env, mock_ids):
     assert env.client.post("/api/help", headers=patient, json={}).json["alert_id"] == help_id
     active = env.client.get(base, headers=nurse).json
     assert active["alerts"][0]["id"] == help_id and "resolved" not in active
-    for forbidden in (env.staff("E20317"), env.staff("E10231"), patient):
-        assert env.client.post(f"{base}/{help_id}/resolve", headers=forbidden).status_code == 403
+    # D-086：所有員工角色都能標記已處理，只有病人不行
+    assert env.client.post(f"{base}/{help_id}/resolve", headers=patient).status_code == 403
     assert env.client.post(f"{base}/{help_id}/resolve", headers=nurse).status_code == 200
     history = env.client.get(base + "?include=resolved", headers=desk).json
     assert history["alerts"] == []

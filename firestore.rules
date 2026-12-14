@@ -39,11 +39,10 @@ service cloud.firestore {
     match /model_settings_versions/{v} {
       allow read: if isAdmin();
     }
-    // 求助通報：護理站、服務台只讀分派給自己單位的
+    // 求助通報：四種員工角色都可讀全部通報(D-086)
     match /help_alerts/{id} {
-      allow read: if signedIn() && (
-        (role() == 'nursing_station' && 'UNIT_NURSING_STATION' in resource.data.recipients)
-        || (role() == 'service_desk' && 'UNIT_SERVICE_DESK' in resource.data.recipients));
+      allow read: if signedIn()
+        && role() in ['nursing_admin', 'department', 'nursing_station', 'service_desk'];
     }
 
     // 其餘(含所有寫入)一律拒絕

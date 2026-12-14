@@ -64,7 +64,7 @@ def load_raw(directory) -> dict:
 
 class StaticData:
     def __init__(self, *, version, node_names, station_nodes, station_names, steps, edges, service_desks,
-                 exam_stations, landmarks=(), alert_units=None):
+                 exam_stations, landmarks=(), alert_units=None, exam_names=None):
         self.version = version
         self.node_names = node_names
         self.station_nodes = station_nodes
@@ -73,6 +73,7 @@ class StaticData:
         self.edges = edges
         self.service_desks = service_desks
         self.exam_stations = exam_stations
+        self.exam_names = exam_names or {}
         self.landmarks = landmarks
         self.alert_units = alert_units or {}
         self._edge_index = {frozenset((e.a, e.b)): e for e in edges}
@@ -87,7 +88,8 @@ class StaticData:
                       for e in m["edges"])
         desks = tuple(Desk(s["id"], s["name"], s["node_id"], bool(s.get("primary", False)))
                       for s in st["stations"] if s["role"] == "service_desk")
-        exams = {x["id"]: x["station"] for x in (raw.get("exams") or {}).get("exam_items", [])}
+        exam_items = (raw.get("exams") or {}).get("exam_items", [])
+        exams = {x["id"]: x["station"] for x in exam_items}
         return cls(
             version=version,
             node_names={n["id"]: n["name"] for n in m["nodes"]},
@@ -96,6 +98,7 @@ class StaticData:
             steps=steps, edges=edges, service_desks=desks, exam_stations=exams,
             landmarks=tuple(Landmark(x["id"], x["name"], x["node_id"]) for x in st.get("landmarks", [])),
             alert_units={u["id"]: u["name"] for u in st.get("alert_units", [])},
+            exam_names={x["id"]: x.get("name", x["id"]) for x in exam_items},
         )
 
     def require_steps(self) -> tuple[Step, ...]:

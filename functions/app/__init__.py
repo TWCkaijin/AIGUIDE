@@ -128,6 +128,15 @@ class _State:
         self.mirror_visit(vid)
         return self.visits[vid]
 
+    def itinerary(self, visit: Visit) -> list[dict] | None:
+        """今日行程步驟與完成狀態；行程尚未確認時回 None(D-049)。"""
+        if not visit.confirmed:
+            return None
+        static, done = self.versions.static(), visit.completed
+        return [{"step_id": st.id, "name": st.name, "station_name": static.station_names[st.station],
+                 "done": st.id in done}
+                for st in static.require_steps() if applies(st.when, visit.orders, visit.purpose)]
+
     def mirror_visit(self, vid: str) -> None:
         v = self.visits[vid]
         self.store.set("visits", vid, {"visit_id": vid, **v.state()})
@@ -297,11 +306,7 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
         uid = g.claims["uid"]
         _, visit = s.get_or_create_visit(uid)
         patient = s.patients[visit.patient_id]
-        static = s.versions.static()
-        done = visit.completed
-        steps = [{"step_id": st.id, "name": st.name, "station_name": static.station_names[st.station],
-                  "done": st.id in done}
-                 for st in static.require_steps() if applies(st.when, visit.orders, visit.purpose)] if visit.confirmed else []
+        steps = s.itinerary(visit) or []
         return jsonify(user_id=uid, name=patient["name"], accessibility_need=bool(patient.get("accessibility_need")),
                        today_text=visit.today_text, itinerary=steps)
 
@@ -722,8 +727,12 @@ def create_app(*, store=None, token_service=None, planner=None, agent_sdk=None, 
             location = ("station", loc["station_id"])
         elif isinstance(loc, dict) and loc.get("kind") == "segment":
             location = ("segment", loc["from"], loc["to"])
+        _, visit = s.get_or_create_visit(g.claims["uid"])
+        with visit.lock:
+            itinerary = s.itinerary(visit)
         try:
-            alert = build_help_alert(s.versions.static(), s.patients[g.claims["uid"]], location=location)
+            alert = build_help_alert(s.versions.static(), s.patients[g.claims["uid"]], location=location,
+                                     itinerary=itinerary)
         except KeyError:
             return fail("不認得的位置", 400)
         uid = g.claims["uid"]

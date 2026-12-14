@@ -9,7 +9,7 @@ const ALL = ['部門資訊', '部門更新審核', '模型設定', '模型設定
 
 describe('後台分頁', () => {
   it('TC-UI-18 只顯示後端回傳的分頁', async () => {
-    for (const tabs of [ALL, ['部門資訊', '站點登錄'], ['求助通報', '站點登錄'], ['求助通報', '代填今日事務', '站點登錄']]) {
+    for (const tabs of [ALL, ['求助通報', '部門資訊', '站點登錄'], ['求助通報', '站點登錄'], ['求助通報', '代填今日事務', '站點登錄']]) {
       const { unmount } = renderWithApp(<AdminApp />, { session: staffSession('x', tabs) })
       const list = await screen.findByRole('tablist', { name: '後台分頁' })
       expect(within(list).getAllByRole('tab').map((t) => t.textContent)).toEqual(tabs)
@@ -35,20 +35,42 @@ describe('後台分頁', () => {
     expect(await screen.findByRole('tab', { name: '求助通報' })).toBeInTheDocument()
   })
 
-  it('TC-UI-22 求助通報：列出姓名、位置與必要時的無障礙需求，不顯示年齡、醫囑', async () => {
+  it('TC-UI-22 求助通報：列出姓名、年齡性別、醫囑、無障礙需求(一律)、今日行程進度與位置(D-086)', async () => {
     const alerts = [
-      { name: '陳志遠', location: null, location_text: '位置待確認', recipients: ['UNIT_NURSING_STATION'], landmark: null, accessibility_need: true },
-      { name: '林曉安', location: ['station', 'ST_CLINIC'], location_text: '門診', recipients: [], landmark: null },
+      { id: 'H1', name: '陳志遠', age: 78, sex: '男', orders: [{ id: 'EXAM_CXR', name: '胸部 X 光' }],
+        accessibility_need: true, progress: { confirmed: true, done: 1, total: 4, next_station: '放射檢查站' },
+        location: null, location_text: '位置待確認', recipients: ['ALL_STAFF'], landmark: null },
+      { id: 'H2', name: '林曉安', age: 34, sex: '女', orders: [], accessibility_need: false,
+        progress: { confirmed: false, done: 0, total: 0, next_station: null },
+        location: ['station', 'ST_CLINIC'], location_text: '門診', recipients: ['ALL_STAFF'], landmark: null },
     ]
-    const { container } = renderWithApp(<AdminApp />, {
+    renderWithApp(<AdminApp />, {
       session: staffSession('nursing_station', ['求助通報']),
       api: makeApi({ helpAlerts: vi.fn().mockResolvedValue({ alerts }) }),
     })
-    expect(await screen.findByText('陳志遠')).toBeInTheDocument()
-    expect(screen.getByText('位置待確認')).toBeInTheDocument()
-    expect(screen.getByText('門診')).toBeInTheDocument()
-    expect(screen.getAllByText('需要無障礙路線')).toHaveLength(1)
-    for (const w of ['年齡', '醫囑']) expect(container).not.toHaveTextContent(w)
+    const first = (await screen.findByText('陳志遠')).closest('li') as HTMLElement
+    const second = screen.getByText('林曉安').closest('li') as HTMLElement
+    expect(first).toHaveTextContent('78 歲・男')
+    expect(first).toHaveTextContent('胸部 X 光')
+    expect(first).toHaveTextContent('需要無障礙路線')
+    expect(first).toHaveTextContent('已完成 1／4 站，下一站：放射檢查站')
+    expect(first).toHaveTextContent('位置待確認')
+    expect(second).toHaveTextContent('34 歲・女')
+    expect(second).toHaveTextContent('無醫囑')
+    expect(second).toHaveTextContent('無障礙需求無')
+    expect(second).toHaveTextContent('今日行程尚未確認')
+    expect(second).toHaveTextContent('門診')
+  })
+
+  it('D-086 行程全部完成時顯示「今日行程已全部完成」', async () => {
+    const alerts = [{ id: 'H3', name: '張建宏', age: 61, sex: '男', orders: [], accessibility_need: false,
+      progress: { confirmed: true, done: 3, total: 3, next_station: null }, location_text: '大廳' }]
+    renderWithApp(<AdminApp />, {
+      session: staffSession('department', ['求助通報', '部門資訊'], '檢驗科'),
+      api: makeApi({ helpAlerts: vi.fn().mockResolvedValue({ alerts }) }),
+    })
+    expect(await screen.findByText(/今日行程已全部完成/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '標記已處理' })).toBeEnabled()
   })
 
   it('TC-UI-23 檢查者模式有「使用範例」；載入後標示「範例」、只填入檢查者模式', async () => {

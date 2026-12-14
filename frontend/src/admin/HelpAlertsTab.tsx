@@ -23,6 +23,38 @@ function Countdown({ remaining, ttl }: { remaining: number; ttl?: number }) {
   )
 }
 
+/** D-086：年齡性別，例如「78 歲・男」；兩者皆無時回空字串 */
+function ageSex(a: HelpAlert): string {
+  return [a.age != null ? `${a.age} 歲` : '', a.sex ?? ''].filter(Boolean).join('・')
+}
+
+/** D-086：今日行程進度文字(由後端規則程式算出的數字組成，不經 AI) */
+function progressText(p: HelpAlert['progress']): string {
+  if (!p || !p.confirmed) return '今日行程尚未確認'
+  if (p.next_station === null) return `今日行程已全部完成(共 ${p.total} 站)`
+  return `已完成 ${p.done}／${p.total} 站，下一站：${p.next_station}`
+}
+
+function AlertFacts({ alert }: { alert: HelpAlert }) {
+  const orders = alert.orders ?? []
+  return (
+    <dl className="alert-card-facts">
+      <div>
+        <dt>醫囑</dt>
+        <dd>{orders.length ? orders.map(o => o.name).join('、') : '無醫囑'}</dd>
+      </div>
+      <div>
+        <dt>無障礙需求</dt>
+        <dd>{alert.accessibility_need ? '需要無障礙路線' : '無'}</dd>
+      </div>
+      <div>
+        <dt>今日行程</dt>
+        <dd>{progressText(alert.progress)}</dd>
+      </div>
+    </dl>
+  )
+}
+
 export function HelpAlertsTab() {
   const { api } = useApp()
   const [alerts, setAlerts] = useState<HelpAlert[]>([])
@@ -112,10 +144,11 @@ export function HelpAlertsTab() {
                 <div className="alert-card-who">
                   <span className="pill pill-danger">新</span>
                   <strong className="headline">{a.name}</strong>
+                  {ageSex(a) && <span className="alert-card-meta">{ageSex(a)}</span>}
                   {a.accessibility_need && (
-                    <em className="pill pill-accent">
+                    <em className="pill pill-accent" aria-hidden="true">
                       <Icon name="accessibility" size={13} />
-                      需要無障礙路線
+                      無障礙
                     </em>
                   )}
                 </div>
@@ -127,6 +160,7 @@ export function HelpAlertsTab() {
                 <Icon name="mapPin" size={15} />
                 <span>{a.location_text}</span>
               </span>
+              <AlertFacts alert={a} />
               <button type="button" className="btn-tinted" disabled={resolving !== null || !a.id}
                 onClick={() => void resolve(a)}>
                 {resolving === a.id ? '處理中…' : '標記已處理'}
@@ -139,7 +173,8 @@ export function HelpAlertsTab() {
         <h3 id="resolved-help-title">最近已處理</h3>
         {resolved.length === 0 ? <p>尚無已處理通報</p> : <ul className="card-list">
           {resolved.map(a => <li className="review-card" key={a.id}>
-            <strong>{a.name}</strong><p>{a.location_text}</p>
+            <strong>{a.name}</strong>{ageSex(a) && <span className="alert-card-meta">{ageSex(a)}</span>}
+            <p>{a.location_text}</p>
             <p className="caption">處理人員 {a.resolved_by} · <time dateTime={a.resolved_at}>
               {new Date(a.resolved_at).toLocaleString('zh-TW')}
             </time></p>

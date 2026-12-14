@@ -102,6 +102,11 @@ export interface HelpAlert {
   id: string
   name: string
   location_text: string
+  /** D-086：年齡、性別、醫囑、今日行程進度；無障礙需求一律附上 */
+  age?: number | null
+  sex?: string | null
+  orders?: { id: string; name: string }[]
+  progress?: { confirmed: boolean; done: number; total: number; next_station: string | null }
   accessibility_need?: boolean
   /** D-061：距離自動消失還剩幾秒(伺服器回報時的值) */
   remaining_seconds?: number

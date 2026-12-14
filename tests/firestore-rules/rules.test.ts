@@ -68,12 +68,13 @@ describe("寫入與未登入", () => {
 });
 
 describe("後台角色", () => {
-  it("TC-FSR-06 求助通報依單位開放", async () => {
-    const nurse = staff("N1", { role: "nursing_station" });
-    await assertSucceeds(getDoc(doc(nurse, "help_alerts/H_BOTH")));
-    await assertFails(getDoc(doc(nurse, "help_alerts/H_DESK")));
-    await assertFails(getDoc(doc(staff("D1", { role: "department", department: "檢驗科" }), "help_alerts/H_BOTH")));
-    await assertSucceeds(getDoc(doc(staff("S1", { role: "service_desk" }), "help_alerts/H_DESK")));
+  it("TC-FSR-06 求助通報：四種員工角色皆可讀，病人不可讀(D-086)", async () => {
+    for (const claims of [{ role: "nursing_station" }, { role: "service_desk" },
+      { role: "department", department: "檢驗科" }, { role: "nursing_admin" }]) {
+      await assertSucceeds(getDoc(doc(staff("X1", claims), "help_alerts/H_BOTH")));
+      await assertSucceeds(getDoc(doc(staff("X1", claims), "help_alerts/H_DESK")));
+    }
+    await assertFails(getDoc(doc(staff("U1", { role: "patient" }), "help_alerts/H_BOTH")));
   });
   it("TC-FSR-07 部門人員只能讀自己部門的送審紀錄", async () => {
     const dept = staff("D1", { role: "department", department: "檢驗科" });
