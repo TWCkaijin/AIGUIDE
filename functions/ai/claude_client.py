@@ -14,7 +14,7 @@ from typing import Any, Protocol
 from rules.output_guard import PLAN_FIELDS
 from rules.plan_pipeline import PipelineSettings, PlanInput
 
-MODEL_ID = "claude-haiku-5-5"  # AC-NFR01.2
+MODEL_ID = "claude-sonnet-5-5"  # AC-NFR01.2
 log = logging.getLogger(__name__)
 
 
