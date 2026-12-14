@@ -1,7 +1,7 @@
 // FR-08、FR-28：TC-UI-07～11；TC-PROP-M4
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChatPage } from '../ChatPage'
 import { PLACEHOLDERS } from '../../placeholders'
 import { FALLBACK, PUBLISHED } from '../../test/fixtures'
@@ -281,5 +281,39 @@ describe('下一站卡片路線地圖(D-077)', () => {
     renderWithApp(<ChatPage />, { plan: { ...PUBLISHED, route_node_ids: [] } as PlanResult })
     expect(await screen.findByTestId('next-station')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '路線地圖' })).toBeNull()
+  })
+})
+
+describe('桌面懸浮側欄(D-078)', () => {
+  function mockWide(matches: boolean) {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches, media: query, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+  }
+  afterEach(() => {
+    // @ts-expect-error 還原 jsdom 預設(沒有 matchMedia)
+    delete window.matchMedia
+  })
+
+  it('TC-CHATMAP-04 寬度 ≥1024：地圖與時間資訊在側欄，卡片內不重複', async () => {
+    mockWide(true)
+    renderWithApp(<ChatPage />, { plan: PUBLISHED as PlanResult })
+    const side = await screen.findByRole('complementary', { name: '路線地圖與時間資訊' })
+    expect(within(side).getByRole('region', { name: '路線地圖' })).toBeInTheDocument()
+    expect(within(side).getByText('走到下一站需要多久')).toBeInTheDocument()
+    const card = screen.getByRole('region', { name: '規劃結果' })
+    expect(within(card).queryByRole('region', { name: '路線地圖' })).toBeNull()
+    expect(within(card).queryByText('走到下一站需要多久')).toBeNull()
+    expect(screen.getAllByRole('region', { name: '路線地圖' })).toHaveLength(1)
+  })
+
+  it('TC-CHATMAP-04 寬度 <1024：沒有側欄，地圖在卡片內', async () => {
+    mockWide(false)
+    renderWithApp(<ChatPage />, { plan: PUBLISHED as PlanResult })
+    const card = await screen.findByRole('region', { name: '規劃結果' })
+    expect(within(card).getByRole('region', { name: '路線地圖' })).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: '路線地圖與時間資訊' })).toBeNull()
   })
 })

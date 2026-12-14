@@ -3271,9 +3271,10 @@ textarea {
   opacity: 0.85;
 }
 
+/* D-078：路線段的走廊不另畫淡色寬帶(整段走廊會露出折返的部分)；路線只由 route-line 表示，data-route 標記保留 */
 .fp-corridor-on-route {
   stroke: var(--accent-tint);
-  stroke-width: 8;
+  stroke-width: 2;
 }
 
 .fp-route-glow {
@@ -5172,9 +5173,28 @@ textarea {
   border-radius: var(--radius-btn); font-size: 1rem; font-weight: 600;
 }
 @media (min-width: 1024px) {
-  /* 桌面：左欄下一站與說明，右欄地圖＋時間資訊，兩欄等寬 */
-  .plan-card-published.plan-card-has-map {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* D-078：桌面對話頁兩欄；左欄對話(訊息、卡片、輸入列同寬)，右欄懸浮側欄 */
+  .chat-page.chat-page-has-side {
+    --chat-side-w: 26rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--chat-side-w);
+    grid-template-rows: auto 1fr auto;
+    column-gap: var(--desktop-gap);
   }
-  .plan-card-published > .plan-side > .plan-route-map { order: 0; }
+  .chat-page-has-side > .chat-title-row { grid-column: 1 / -1; }
+  .chat-page-has-side > .chat-stream { grid-column: 1; grid-row: 2; min-width: 0; }
+  .chat-page-has-side > .chat-composer { grid-column: 1; grid-row: 3; }
+  .chat-page-has-side .chat-stream > :not(.chat-welcome):not(.plan-card-published),
+  .chat-page-has-side .chat-composer .composer-pill,
+  .chat-page-has-side .chat-composer .composer-hint { max-width: 100%; }
+  .chat-side {
+    grid-column: 2; grid-row: 2 / 4; align-self: start;
+    position: sticky; top: 4.75rem;
+    max-height: calc(100dvh - 4.75rem - 1.5rem);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: 0.5rem;
+  }
+  .chat-side-inner { display: flex; flex-direction: column; gap: var(--desktop-intra); min-width: 0; }
+  .chat-side-inner .plan-route-map { order: 0; margin-bottom: var(--desktop-gap); }
+  .chat-side-inner .plan-side-title { display: block; font-size: 1.125rem; font-weight: 700; color: var(--text-primary); margin: 0; }
 }

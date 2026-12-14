@@ -2,9 +2,10 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useApp } from '../AppContext'
 import { HelpButton } from '../components/HelpButton'
 import { Icon } from '../components/Icon'
-import { PlanView } from '../components/PlanView'
+import { PlanSide, PlanView } from '../components/PlanView'
 import { StartSelector } from '../components/StartSelector'
 import { pickPlaceholder } from '../placeholders'
+import { useMediaQuery } from '../useMediaQuery'
 import { InlineMessage, OrbitLoader } from '../components/ui'
 import type { PlanResult } from '../types'
 
@@ -43,6 +44,7 @@ export function ChatPage() {
   const [hint, setHint] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const wide = useMediaQuery('(min-width: 1024px)') // D-078：桌面改右側懸浮側欄
 
   async function run(action: (vid: string) => Promise<PlanResult>) {
     setBusy(true)
@@ -203,9 +205,10 @@ export function ChatPage() {
   }
 
   const isPublished = plan?.status === 'published' && Boolean(plan.next_station)
+  const sidePanel = wide && plan && isPublished
 
   return (
-    <div className="chat-page" data-has-plan={isPublished ? 'true' : 'false'}>
+    <div className={`chat-page${sidePanel ? ' chat-page-has-side' : ''}`} data-has-plan={isPublished ? 'true' : 'false'}>
       <div className="chat-title-row">
         <h1 className="large-title">AI 對話</h1>
         <button type="button" className="btn-tinted new-itinerary-btn" disabled={busy} onClick={startNew}>
@@ -275,6 +278,7 @@ export function ChatPage() {
           <PlanView
             plan={plan}
             showMap
+            sideOutside={Boolean(sidePanel)}
             arrivalAction={
               plan.status === 'published' ? (
                 <div className="arrival-bar stagger-card">
@@ -301,6 +305,12 @@ export function ChatPage() {
 
         {messages.filter((m) => m.afterPlan).map(renderBubble)}
       </div>
+
+      {sidePanel && (
+        <aside className="chat-side" aria-label="路線地圖與時間資訊">
+          <PlanSide plan={plan} showMap className="chat-side-inner" />
+        </aside>
+      )}
 
       <div className="chat-composer">
         <label htmlFor="today" className="composer-label sr-only">

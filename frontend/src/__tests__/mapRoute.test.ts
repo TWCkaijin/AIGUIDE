@@ -23,6 +23,26 @@ describe('TC-MAP-05 路線折線', () => {
   })
 })
 
+describe('TC-MAP-08 折線不走回頭路(D-078)', () => {
+  // 仿正門 → 大廳 → 掛號：大廳在走廊北端，大廳 → 掛號先沿走廊往南再左轉
+  const P = { E01: [[500, 550], [500, 300]], E04: [[500, 300], [500, 450], [430, 450]] }
+  const E = [
+    { id: 'E01', from: 'ENT', to: 'LOBBY' },
+    { id: 'E04', from: 'LOBBY', to: 'REG' },
+  ]
+  it('沿同一直線折返時刪掉折返點，線只畫到轉彎處', () => {
+    expect(routePoints(['ENT', 'LOBBY', 'REG'], P, E)).toEqual([[500, 550], [500, 450], [430, 450]])
+  })
+  it('反方向也一樣', () => {
+    expect(routePoints(['REG', 'LOBBY', 'ENT'], P, E)).toEqual([[430, 450], [500, 450], [500, 550]])
+  })
+  it('完全原路折返到起點以外：保留延伸後的終點', () => {
+    const p2 = { X1: [[0, 0], [0, 10]], X2: [[0, 10], [0, -5]] }
+    const e2 = [{ id: 'X1', from: 'A', to: 'B' }, { id: 'X2', from: 'B', to: 'C' }]
+    expect(routePoints(['A', 'B', 'C'], p2, e2)).toEqual([[0, 0], [0, -5]])
+  })
+})
+
 const FLOORS = [{ id: '1F', name: '一樓' }, { id: '2F', name: '二樓' }]
 const NODES = [
   { id: 'N1_A', name: '掛號櫃檯', floor: '1F', kind: 'station' },

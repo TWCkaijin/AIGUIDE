@@ -20,6 +20,25 @@ export function routePoints(route: string[], paths: MapLayout['paths'], edges: E
     const pts: Pt[] = e.from === a ? p : [...p].reverse()
     out.push(...(out.length ? pts.slice(1) : pts))
   }
+  return dropBacktracks(out)
+}
+
+/** D-078：連續三點在同一直線上且第三點往回走，刪掉中間的折返點(只影響畫線，不改路線資料)。 */
+export function dropBacktracks(pts: number[][]): number[][] {
+  const out: number[][] = []
+  for (const r of pts) {
+    while (out.length >= 2) {
+      const p = out[out.length - 2]
+      const q = out[out.length - 1]
+      const cross = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])
+      const dot = (q[0] - p[0]) * (r[0] - q[0]) + (q[1] - p[1]) * (r[1] - q[1])
+      if (Math.abs(cross) > 1e-6 || dot >= 0) break
+      out.pop()
+    }
+    const last = out[out.length - 1]
+    if (last && last[0] === r[0] && last[1] === r[1]) continue
+    out.push(r)
+  }
   return out
 }
 

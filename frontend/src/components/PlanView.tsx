@@ -102,14 +102,82 @@ function RouteMap({ ids }: { ids: string[] }) {
   )
 }
 
-export function PlanView({ plan, arrivalAction, showMap = false }: { plan: PlanResult; arrivalAction?: ReactNode; showMap?: boolean }) {
+/** 規劃的附屬資訊：路線地圖(D-077)＋時間與叫號資訊。手機在卡片內，桌面對話頁放在右側懸浮側欄(D-078)。 */
+export function PlanSide({ plan, showMap = false, className = 'plan-side' }: { plan: PlanResult; showMap?: boolean; className?: string }) {
+  const hasTiming = Boolean(plan.walk_estimate || plan.queue || plan.total_estimate)
+  const routeIds = plan.route_node_ids ?? []
+  const hasMap = showMap && routeIds.length >= 2
+  const isEmptyText = (t: string) => t.startsWith('暫無')
+  if (!hasMap && !hasTiming) return null
+  return (
+    <div className={className}>
+      {hasMap && <RouteMap ids={routeIds} />}
+      {hasTiming && <p className="plan-side-title">時間與叫號資訊</p>}
+      {hasTiming && <dl className="grouped-dl timing-dl">
+        {plan.walk_estimate && (
+          <div data-empty={isEmptyText(plan.walk_estimate.text) ? 'true' : undefined}>
+            <dt>
+              <Icon name="clock" size={16} />
+              <span>走到下一站需要多久</span>
+            </dt>
+            <dd>
+              <span>{withMinutes(plan.walk_estimate.text)}</span>
+              {plan.walk_estimate.tag && <small className="tag">{plan.walk_estimate.tag}</small>}
+            </dd>
+          </div>
+        )}
+        {plan.queue && (
+          <>
+            <div data-empty={isEmptyText(plan.queue.wait_text) ? 'true' : undefined}>
+              <dt>
+                <Icon name="clock" size={16} />
+                <span>到站後預計要等多久</span>
+              </dt>
+              <dd>
+                <span>{withMinutes(plan.queue.wait_text)}</span>
+                <small className="tag">{plan.queue.source_label}</small>
+              </dd>
+            </div>
+            <div data-empty={isEmptyText(plan.queue.number_text) ? 'true' : undefined}>
+              <dt>
+                <Icon name="ticket" size={16} />
+                <span>目前叫到幾號</span>
+              </dt>
+              <dd>
+                <span>{plan.queue.number_text}</span>
+                <small className="tag">{plan.queue.source_label}</small>
+              </dd>
+            </div>
+          </>
+        )}
+        {plan.total_estimate && (
+          <div data-empty={isEmptyText(plan.total_estimate.text) ? 'true' : undefined}>
+            <dt>
+              <Icon name="clock" size={16} />
+              <span>整趟就醫預計多久完成</span>
+            </dt>
+            <dd>
+              <span>{withMinutes(plan.total_estimate.text)}</span>
+              {plan.total_estimate.tag && <small className="tag">{plan.total_estimate.tag}</small>}
+            </dd>
+          </div>
+        )}
+      </dl>}
+    </div>
+  )
+}
+
+interface PlanViewProps {
+  plan: PlanResult
+  arrivalAction?: ReactNode
+  showMap?: boolean
+  sideOutside?: boolean // D-078：附屬資訊由外層(桌面側欄)顯示，卡片內不重複
+}
+
+export function PlanView({ plan, arrivalAction, showMap = false, sideOutside = false }: PlanViewProps) {
   if (plan.status === 'published' && plan.next_station) {
-    const hasTiming = Boolean(plan.walk_estimate || plan.queue || plan.total_estimate)
-    const routeIds = plan.route_node_ids ?? []
-    const hasMap = showMap && routeIds.length >= 2
-    const isEmptyText = (t: string) => t.startsWith('暫無')
     return (
-      <section className={`plan-card plan-card-published${hasMap ? ' plan-card-has-map' : ''}`} aria-label="規劃結果">
+      <section className="plan-card plan-card-published" aria-label="規劃結果">
         <div className="plan-main">
           <div className="plan-hero">
             <p className="plan-hero-kicker">
@@ -142,62 +210,7 @@ export function PlanView({ plan, arrivalAction, showMap = false }: { plan: PlanR
           )}
         </div>
 
-        {(hasMap || hasTiming) && (
-          <div className="plan-side">
-            {hasMap && <RouteMap ids={routeIds} />}
-            {hasTiming && <p className="plan-side-title">時間與叫號資訊</p>}
-            {hasTiming && <dl className="grouped-dl timing-dl">
-              {plan.walk_estimate && (
-                <div data-empty={isEmptyText(plan.walk_estimate.text) ? 'true' : undefined}>
-                  <dt>
-                    <Icon name="clock" size={16} />
-                    <span>走到下一站需要多久</span>
-                  </dt>
-                  <dd>
-                    <span>{withMinutes(plan.walk_estimate.text)}</span>
-                    {plan.walk_estimate.tag && <small className="tag">{plan.walk_estimate.tag}</small>}
-                  </dd>
-                </div>
-              )}
-              {plan.queue && (
-                <>
-                  <div data-empty={isEmptyText(plan.queue.wait_text) ? 'true' : undefined}>
-                    <dt>
-                      <Icon name="clock" size={16} />
-                      <span>到站後預計要等多久</span>
-                    </dt>
-                    <dd>
-                      <span>{withMinutes(plan.queue.wait_text)}</span>
-                      <small className="tag">{plan.queue.source_label}</small>
-                    </dd>
-                  </div>
-                  <div data-empty={isEmptyText(plan.queue.number_text) ? 'true' : undefined}>
-                    <dt>
-                      <Icon name="ticket" size={16} />
-                      <span>目前叫到幾號</span>
-                    </dt>
-                    <dd>
-                      <span>{plan.queue.number_text}</span>
-                      <small className="tag">{plan.queue.source_label}</small>
-                    </dd>
-                  </div>
-                </>
-              )}
-              {plan.total_estimate && (
-                <div data-empty={isEmptyText(plan.total_estimate.text) ? 'true' : undefined}>
-                  <dt>
-                    <Icon name="clock" size={16} />
-                    <span>整趟就醫預計多久完成</span>
-                  </dt>
-                  <dd>
-                    <span>{withMinutes(plan.total_estimate.text)}</span>
-                    {plan.total_estimate.tag && <small className="tag">{plan.total_estimate.tag}</small>}
-                  </dd>
-                </div>
-              )}
-            </dl>}
-          </div>
-        )}
+        {!sideOutside && <PlanSide plan={plan} showMap={showMap} />}
       </section>
     )
   }
