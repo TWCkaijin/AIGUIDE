@@ -572,4 +572,5 @@
 - 後端：`build_help_alert` 新增年齡、性別、醫囑(依 exam_items 名稱，查不到用代碼)、`progress`(由 `State.itinerary` 依已確認行程算出，`/api/me` 共用同一函式)；`recipients` 改 `ALL_STAFF`；`HelpBoard` 與 RBAC 對四種員工角色開放；「求助通報」放各角色第一個分頁。Firestore 規則改為員工角色皆可讀。前端通報卡加姓名旁「78 歲・男」及醫囑／無障礙需求／今日行程定義清單。
 - 編號：另一個工作階段同時提交了 D-085(桌面右側欄，f1f5890)，並把本項尚未提交的文件與樣式一起帶入；本項改編為 D-086、階段 39。
 - 測試：後端 512 通過、3 略過(唯一失敗 test_tc_auth_07 只在本機有 .secret.local 時執行)；前端 162 通過(第一次跑有一則版面計時測試偶發失敗，重跑兩次皆通過)；lint 只有既有 2 個警告；兩個建置通過。
-- 未驗證：Firestore 規則測試(TC-FSR-06 已改寫)沒跑，`tests/firestore-rules` 尚未安裝套件；瀏覽器未實測(本機 Emulator 仍是舊後端，需重開才生效)。未部署。
+- Firestore 規則測試：安裝 `tests/firestore-rules` 套件(npm ci)後，在獨立埠號的 Emulator(8187，避開本機開發用的 8080)跑 9 則全部通過，含改寫的 TC-FSR-06。注意：`firebase emulators:exec` 會換成內建 Node 20，無法載入 vitest，需指定系統 Node 執行 `node_modules/vitest/vitest.mjs`。
+- 未驗證：瀏覽器未實測(本機 Emulator 仍是舊後端，需重開才生效)。未部署。
